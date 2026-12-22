@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "../api";
 import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
+import { formatDateBR, todayISO } from "../utils/date";
 
 type Modo = "implantar" | "transferir" | "desimplantar";
-
-function todayISO() {
-  const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
-  return now.toISOString().slice(0, 10);
-}
 
 export function ImplantacoesPage() {
   const [modo, setModo] = useState<Modo>("implantar");
@@ -121,7 +117,7 @@ export function ImplantacoesPage() {
           ppl_id: a.ppl_id,
           prontuario: a.prontuario,
           nome: a.ppl_nome,
-          info: `${a.empresa} (desde ${a.data_inicio})`,
+          info: `${a.empresa} (desde ${formatDateBR(a.data_inicio)})`,
         }));
 
   return (
@@ -318,7 +314,7 @@ export function ImplantacoesPage() {
                   <td>{a.prontuario}</td>
                   <td>{a.ppl_nome}</td>
                   <td>{a.empresa}</td>
-                  <td>{a.data_inicio}</td>
+                  <td>{formatDateBR(a.data_inicio)}</td>
                   <td>{a.motivo || "-"}</td>
                 </tr>
               ))}

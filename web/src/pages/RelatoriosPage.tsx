@@ -6,39 +6,9 @@ import type {
   RelatorioIndividualRow,
   RelatorioMensalRow,
 } from "../types";
+import { formatDateBR, formatMesExtenso, todayISO } from "../utils/date";
 
 type Aba = "folha" | "mensal" | "individual";
-
-function todayISO() {
-  const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
-  return now.toISOString().slice(0, 10);
-}
-
-function formatDateBR(iso: string) {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso;
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
-}
-
-function formatMesExtenso(mesYYYYMM: string) {
-  if (!mesYYYYMM || !/^\d{4}-\d{2}$/.test(mesYYYYMM)) return mesYYYYMM;
-  const [y, m] = mesYYYYMM.split("-").map(Number);
-  const meses = [
-    "janeiro",
-    "fevereiro",
-    "março",
-    "abril",
-    "maio",
-    "junho",
-    "julho",
-    "agosto",
-    "setembro",
-    "outubro",
-    "novembro",
-    "dezembro",
-  ];
-  return `${meses[m - 1] ?? m}/${y}`;
-}
 
 export function RelatoriosPage() {
   const [aba, setAba] = useState<Aba>("folha");

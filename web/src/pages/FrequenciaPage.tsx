@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Lock, Pencil } from "lucide-react";
 import { api } from "../api";
 import type { FrequenciaPPLRow, Setor, StatusFrequencia } from "../types";
-
-function todayISO() {
-  const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
-  return now.toISOString().slice(0, 10);
-}
+import { formatDateBR, todayISO } from "../utils/date";
 
 const STATUS_OPCOES: StatusFrequencia[] = [
   "Presente",
@@ -383,7 +379,7 @@ export function FrequenciaPage() {
               PPL: <strong>{pplSelecionado.nome}</strong> (Prontuário:{" "}
               <strong>{pplSelecionado.prontuario}</strong>)
               <br />
-              Data: <strong>{dataRef}</strong> | Status atual:{" "}
+              Data: <strong>{formatDateBR(dataRef)}</strong> | Status atual:{" "}
               <strong>{pplSelecionado.status}</strong>
             </p>
 
