@@ -20,13 +20,18 @@ export function FrequenciaPage() {
   const [setorId, setSetorId] = useState<number>(0);
   const [dataRef, setDataRef] = useState<string>(todayISO());
   const [linhas, setLinhas] = useState<FrequenciaPPLRow[]>([]);
-  const [editandoIds, setEditandoIds] = useState<number[]>([]);
-  const [confirmarEdicaoPpl, setConfirmarEdicaoPpl] = useState<FrequenciaPPLRow | null>(null);
+
+  const [selecionadoPplId, setSelecionadoPplId] = useState<number | null>(null);
+  const [modalEditarAberto, setModalEditarAberto] = useState(false);
+  const [editStatus, setEditStatus] = useState<StatusFrequencia>("Presente");
+  const [editObs, setEditObs] = useState("");
+  const [confirmouAlteracao, setConfirmouAlteracao] = useState(false);
 
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
   useEffect(() => {
     api
@@ -51,8 +56,8 @@ export function FrequenciaPage() {
           status: r.status ?? "Presente",
         }))
       );
-      setEditandoIds([]);
-      setConfirmarEdicaoPpl(null);
+      setSelecionadoPplId(null);
+      setModalEditarAberto(false);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar frequência.");
     } finally {
@@ -64,42 +69,25 @@ export function FrequenciaPage() {
     if (setorId && dataRef) carregarPPLs();
   }, [setorId, dataRef]);
 
-  function estaBloqueado(linha: FrequenciaPPLRow) {
-    return linha.ja_registrado && !editandoIds.includes(linha.ppl_id);
-  }
-
-  function atualizarLinha(pplId: number, patch: Partial<FrequenciaPPLRow>) {
+  function atualizarLinhaPendente(pplId: number, patch: Partial<FrequenciaPPLRow>) {
     setLinhas((prev) =>
       prev.map((l) => {
-        if (l.ppl_id !== pplId) return l;
-        if (estaBloqueado(l)) return l;
+        if (l.ppl_id !== pplId || l.ja_registrado) return l;
         return { ...l, ...patch };
       })
     );
   }
 
-  function marcarTodos(status: StatusFrequencia) {
+  function marcarTodosPendentes(status: StatusFrequencia) {
     setLinhas((prev) =>
-      prev.map((l) => (estaBloqueado(l) ? l : { ...l, status }))
+      prev.map((l) => (l.ja_registrado ? l : { ...l, status }))
     );
   }
 
-  function confirmarDesbloqueio() {
-    if (!confirmarEdicaoPpl) return;
-    const id = confirmarEdicaoPpl.ppl_id;
-    setEditandoIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    setConfirmarEdicaoPpl(null);
-  }
-
-  function cancelarEdicaoLinha(pplId: number) {
-    setEditandoIds((prev) => prev.filter((id) => id !== pplId));
-    carregarPPLs();
-  }
-
   async function handleSalvar() {
-    const linhasParaSalvar = linhas.filter((l) => !estaBloqueado(l));
-    if (linhasParaSalvar.length === 0) {
-      setErro("Nenhuma frequência pendente ou liberada para edição.");
+    const pendentes = linhas.filter((l) => !l.ja_registrado);
+    if (pendentes.length === 0) {
+      setErro("Não existem frequências pendentes para salvar.");
       return;
     }
     setErro("");
@@ -108,7 +96,7 @@ export function FrequenciaPage() {
     try {
       await api.registrarFrequenciasLote({
         data: dataRef,
-        registros: linhasParaSalvar.map((l) => ({
+        registros: pendentes.map((l) => ({
           pplId: l.ppl_id,
           implantacaoId: l.implantacao_id,
           status: l.status ?? "Presente",
@@ -124,7 +112,51 @@ export function FrequenciaPage() {
     }
   }
 
-  const temPendenteOuEditando = linhas.some((l) => !estaBloqueado(l));
+  function abrirModalEditar() {
+    setErro("");
+    setSucesso("");
+    const alvo = linhas.find((l) => l.ppl_id === selecionadoPplId);
+    if (!alvo) {
+      setErro("Selecione um PPL na tabela para editar a frequência.");
+      return;
+    }
+    if (!alvo.ja_registrado) {
+      setErro("Este PPL ainda não possui frequência salva. Altere diretamente na tabela e clique em Salvar Frequências.");
+      return;
+    }
+    setEditStatus(alvo.status ?? "Presente");
+    setEditObs(alvo.observacao ?? "");
+    setConfirmouAlteracao(false);
+    setModalEditarAberto(true);
+  }
+
+  async function handleConfirmarEdicao(e: React.FormEvent) {
+    e.preventDefault();
+    const alvo = linhas.find((l) => l.ppl_id === selecionadoPplId);
+    if (!alvo || !confirmouAlteracao) return;
+
+    setErro("");
+    setSucesso("");
+    setSalvandoEdicao(true);
+    try {
+      await api.corrigirFrequencia({
+        pplId: alvo.ppl_id,
+        data: dataRef,
+        status: editStatus,
+        observacao: editObs,
+      });
+      await carregarPPLs();
+      setSucesso(`Frequência de ${alvo.nome} alterada com sucesso!`);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao editar frequência.");
+    } finally {
+      setSalvandoEdicao(false);
+    }
+  }
+
+  const pendentesCount = linhas.filter((l) => !l.ja_registrado).length;
+  const registradosCount = linhas.filter((l) => l.ja_registrado).length;
+  const pplSelecionado = linhas.find((l) => l.ppl_id === selecionadoPplId) ?? null;
 
   return (
     <div>
@@ -175,19 +207,19 @@ export function FrequenciaPage() {
           <h3 className="card-title" style={{ margin: 0 }}>
             PPLs Implantados na Data ({linhas.length})
           </h3>
-          {linhas.length > 0 && temPendenteOuEditando && (
+          {linhas.length > 0 && pendentesCount > 0 && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => marcarTodos("Presente")}
+                onClick={() => marcarTodosPendentes("Presente")}
               >
                 Marcar pendentes como Presente
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => marcarTodos("DSR")}
+                onClick={() => marcarTodosPendentes("DSR")}
               >
                 Marcar pendentes como DSR
               </button>
@@ -207,31 +239,43 @@ export function FrequenciaPage() {
               <table>
                 <thead>
                   <tr>
+                    <th style={{ width: 38 }}>Sel.</th>
                     <th>Prontuário</th>
                     <th>Nome do PPL</th>
                     <th>Status</th>
                     <th>Observação</th>
                     <th>Situação</th>
-                    <th>Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   {linhas.map((l) => {
-                    const bloqueado = estaBloqueado(l);
-                    const emEdicao = l.ja_registrado && !bloqueado;
+                    const selecionado = l.ppl_id === selecionadoPplId;
                     return (
                       <tr
                         key={l.ppl_id}
-                        style={emEdicao ? { background: "#fffbeb" } : undefined}
+                        onClick={() => setSelecionadoPplId(l.ppl_id)}
+                        style={{
+                          cursor: "pointer",
+                          background: selecionado ? "#eff6ff" : undefined,
+                        }}
                       >
+                        <td>
+                          <input
+                            type="radio"
+                            name="pplSelecionadoFreq"
+                            checked={selecionado}
+                            onChange={() => setSelecionadoPplId(l.ppl_id)}
+                          />
+                        </td>
                         <td>{l.prontuario}</td>
                         <td>{l.nome}</td>
                         <td>
                           <select
                             value={l.status ?? "Presente"}
-                            disabled={bloqueado}
+                            disabled={l.ja_registrado}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
-                              atualizarLinha(l.ppl_id, {
+                              atualizarLinhaPendente(l.ppl_id, {
                                 status: e.target.value as StatusFrequencia,
                               })
                             }
@@ -246,46 +290,28 @@ export function FrequenciaPage() {
                         <td>
                           <input
                             value={l.observacao}
-                            disabled={bloqueado}
+                            disabled={l.ja_registrado}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
-                              atualizarLinha(l.ppl_id, { observacao: e.target.value })
+                              atualizarLinhaPendente(l.ppl_id, {
+                                observacao: e.target.value,
+                              })
                             }
                             placeholder="Opcional"
                             style={{ width: "100%" }}
                           />
                         </td>
                         <td>
-                          {bloqueado ? (
+                          {l.ja_registrado ? (
                             <span className="badge badge-green">
-                              <Lock size={11} style={{ marginRight: 4, verticalAlign: "middle" }} />
+                              <Lock
+                                size={11}
+                                style={{ marginRight: 4, verticalAlign: "middle" }}
+                              />
                               Registrado
                             </span>
-                          ) : emEdicao ? (
-                            <span className="badge badge-blue">Em edição</span>
                           ) : (
                             <span className="badge badge-amber">Pendente</span>
-                          )}
-                        </td>
-                        <td>
-                          {bloqueado ? (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => setConfirmarEdicaoPpl(l)}
-                            >
-                              <Pencil size={13} />
-                              Editar Frequência
-                            </button>
-                          ) : emEdicao ? (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => cancelarEdicaoLinha(l.ppl_id)}
-                            >
-                              Cancelar
-                            </button>
-                          ) : (
-                            <span style={{ fontSize: 12, color: "var(--muted)" }}>—</span>
                           )}
                         </td>
                       </tr>
@@ -295,11 +321,32 @@ export function FrequenciaPage() {
               </table>
             </div>
 
-            <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
+            <div
+              style={{
+                marginTop: 16,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 12,
+              }}
+            >
               <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={abrirModalEditar}
+                disabled={registradosCount === 0}
+                title="Selecione um PPL com frequência já registrada para editar"
+              >
+                <Pencil size={16} />
+                Editar Frequência
+              </button>
+
+              <button
+                type="button"
                 className="btn btn-primary"
                 onClick={handleSalvar}
-                disabled={salvando || !temPendenteOuEditando}
+                disabled={salvando || pendentesCount === 0}
               >
                 {salvando ? (
                   <>
@@ -307,7 +354,9 @@ export function FrequenciaPage() {
                     Salvando...
                   </>
                 ) : (
-                  "Salvar Frequências"
+                  `Salvar Frequências (${pendentesCount} pendente${
+                    pendentesCount === 1 ? "" : "s"
+                  })`
                 )}
               </button>
             </div>
@@ -315,7 +364,7 @@ export function FrequenciaPage() {
         )}
       </div>
 
-      {confirmarEdicaoPpl && (
+      {modalEditarAberto && pplSelecionado && (
         <div
           style={{
             position: "fixed",
@@ -328,32 +377,89 @@ export function FrequenciaPage() {
             zIndex: 1000,
           }}
         >
-          <div className="card" style={{ maxWidth: 460, width: "100%", marginBottom: 0 }}>
-            <h3 className="card-title">Confirmar Edição de Frequência</h3>
-            <p style={{ fontSize: 14, lineHeight: 1.5, margin: "0 0 16px" }}>
-              A frequência de <strong>{confirmarEdicaoPpl.nome}</strong> (Prontuário:{" "}
-              <strong>{confirmarEdicaoPpl.prontuario}</strong>) já foi salva como{" "}
-              <strong>{confirmarEdicaoPpl.status}</strong>.
+          <div className="card" style={{ maxWidth: 480, width: "100%", marginBottom: 0 }}>
+            <h3 className="card-title">Editar Frequência Salva</h3>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 0 }}>
+              PPL: <strong>{pplSelecionado.nome}</strong> (Prontuário:{" "}
+              <strong>{pplSelecionado.prontuario}</strong>)
               <br />
-              <br />
-              Deseja liberar este registro para alteração?
+              Data: <strong>{dataRef}</strong> | Status atual:{" "}
+              <strong>{pplSelecionado.status}</strong>
             </p>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setConfirmarEdicaoPpl(null)}
+
+            <form
+              onSubmit={handleConfirmarEdicao}
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+            >
+              <div className="field">
+                <label>Novo Status</label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as StatusFrequencia)}
+                >
+                  {STATUS_OPCOES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Observação</label>
+                <input
+                  value={editObs}
+                  onChange={(e) => setEditObs(e.target.value)}
+                  placeholder="Informe o motivo ou observação"
+                />
+              </div>
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 13,
+                  background: "#fffbeb",
+                  border: "1px solid #fde68a",
+                  padding: "8px 10px",
+                  borderRadius: 6,
+                  cursor: "pointer",
+                }}
               >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={confirmarDesbloqueio}
-              >
-                Confirmar Edição
-              </button>
-            </div>
+                <input
+                  type="checkbox"
+                  checked={confirmouAlteracao}
+                  onChange={(e) => setConfirmouAlteracao(e.target.checked)}
+                />
+                Confirmo que desejo alterar a frequência já registrada deste PPL.
+              </label>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setModalEditarAberto(false)}
+                  disabled={salvandoEdicao}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={!confirmouAlteracao || salvandoEdicao}
+                >
+                  {salvandoEdicao ? (
+                    <>
+                      <Loader2 size={16} className="spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    "Salvar Alteração"
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

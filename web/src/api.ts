@@ -175,6 +175,12 @@ export const api = {
       observacao: string;
     }[];
   }) => request("/frequencias/lote", { method: "POST", body: JSON.stringify(body) }),
+  corrigirFrequencia: (body: {
+    pplId: number;
+    data: string;
+    status: StatusFrequencia;
+    observacao: string;
+  }) => request("/frequencias/corrigir", { method: "PUT", body: JSON.stringify(body) }),
 
   folhaDiaria: (data: string) =>
     request<FolhaDiariaRow[]>(`/relatorios/folha-diaria?data=${encodeURIComponent(data)}`),
