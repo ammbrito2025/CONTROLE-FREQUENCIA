@@ -35,3 +35,9 @@ publish/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Node / React
+node_modules/
+web/dist/
+.env.local
+.env.*.local
