@@ -27,7 +27,31 @@ export function setToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+function sanitizeBody(body?: BodyInit | null): unknown {
+  if (typeof body !== "string") return undefined;
+  try {
+    const parsed = JSON.parse(body);
+    if (parsed && typeof parsed === "object") {
+      const clone = { ...parsed } as Record<string, unknown>;
+      if ("senha" in clone) clone.senha = "***";
+      if ("novaSenha" in clone) clone.novaSenha = "***";
+      return clone;
+    }
+    return parsed;
+  } catch {
+    return body;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const isMutation = method !== "GET";
+  const startedAt = performance.now();
+
+  if (isMutation) {
+    console.log(`[DB ->] ${method} ${path}`, sanitizeBody(options.body));
+  }
+
   const token = getToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -44,9 +68,20 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
 
   const data = await res.json().catch(() => ({}));
+  const elapsedMs = Math.round(performance.now() - startedAt);
+
   if (!res.ok) {
-    throw new Error(data?.error || `Erro HTTP ${res.status}`);
+    const msg = data?.error || `Erro HTTP ${res.status}`;
+    if (isMutation) {
+      console.error(`[DB ERRO] ${method} ${path} (${elapsedMs}ms):`, msg);
+    }
+    throw new Error(msg);
   }
+
+  if (isMutation) {
+    console.log(`[DB OK] ${method} ${path} (${elapsedMs}ms)`, data);
+  }
+
   return data as T;
 }
 
