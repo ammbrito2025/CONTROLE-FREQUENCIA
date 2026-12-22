@@ -72,9 +72,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const msg = data?.error || `Erro HTTP ${res.status}`;
-    if (isMutation) {
-      console.error(`[DB ERRO] ${method} ${path} (${elapsedMs}ms):`, msg);
-    }
+    console.error(`[DB ERRO] ${method} ${path} (${elapsedMs}ms):`, msg, data);
     throw new Error(msg);
   }
 
