@@ -382,6 +382,82 @@ tr:hover td {
   display: none;
 }
 
+.report-paper {
+  background: #fff;
+  color: #111827;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.report-banner {
+  background: #192d46;
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  font-size: 18px;
+  padding: 12px 16px;
+  letter-spacing: 0.4px;
+}
+
+.report-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+  margin: 16px 0 8px;
+  text-transform: uppercase;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.report-table th,
+.report-table td {
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+}
+
+.report-table th {
+  background: #d9e7f2;
+  color: #192d46;
+  font-weight: 700;
+}
+
+.folha-table th,
+.folha-table td {
+  border: 1px solid #334155;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.folha-table th {
+  background: #e5e7eb;
+  color: #111827;
+  text-align: center;
+}
+
+.sig-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 28px;
+  font-size: 12px;
+}
+
+.sig-box {
+  flex: 1;
+  text-align: center;
+}
+
+.sig-line {
+  border-top: 1px solid #111827;
+  margin: 0 auto 6px;
+  width: 80%;
+}
+
 @media (max-width: 820px) {
   .app-shell {
     flex-direction: column;
@@ -392,6 +468,10 @@ tr:hover td {
 }
 
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .sidebar,
   .topbar,
   .no-print {
@@ -401,13 +481,18 @@ tr:hover td {
     padding: 0;
     max-width: 100%;
   }
-  .card {
+  .card,
+  .report-paper {
     border: none;
     box-shadow: none;
     padding: 0;
+    margin: 0;
   }
   .print-only {
     display: block;
+  }
+  .empresa-bloco {
+    break-inside: avoid;
   }
   body {
     background: #fff;

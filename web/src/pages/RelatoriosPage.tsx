@@ -14,6 +14,32 @@ function todayISO() {
   return now.toISOString().slice(0, 10);
 }
 
+function formatDateBR(iso: string) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso;
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function formatMesExtenso(mesYYYYMM: string) {
+  if (!mesYYYYMM || !/^\d{4}-\d{2}$/.test(mesYYYYMM)) return mesYYYYMM;
+  const [y, m] = mesYYYYMM.split("-").map(Number);
+  const meses = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+  ];
+  return `${meses[m - 1] ?? m}/${y}`;
+}
+
 export function RelatoriosPage() {
   const [aba, setAba] = useState<Aba>("folha");
   const [erro, setErro] = useState("");
@@ -33,6 +59,7 @@ export function RelatoriosPage() {
   const [dataIni, setDataIni] = useState(todayISO().slice(0, 7) + "-01");
   const [dataFim, setDataFim] = useState(todayISO());
   const [indRows, setIndRows] = useState<RelatorioIndividualRow[]>([]);
+  const [indCarregado, setIndCarregado] = useState(false);
 
   useEffect(() => {
     api
@@ -66,24 +93,44 @@ export function RelatoriosPage() {
     if (!pplId) return;
     setErro("");
     try {
-      setIndRows(await api.relatorioIndividual(pplId, dataIni, dataFim));
+      const dados = await api.relatorioIndividual(pplId, dataIni, dataFim);
+      setIndRows(dados);
+      setIndCarregado(true);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao gerar relatório individual.");
     }
   }
 
+  // Agrupamento Folha Diária por empresa
+  const folhaPorEmpresa = folhaRows.reduce<Record<string, FolhaDiariaRow[]>>((acc, r) => {
+    if (!acc[r.empresa]) acc[r.empresa] = [];
+    acc[r.empresa].push(r);
+    return acc;
+  }, {});
+
+  // Dados Mensal filtrados
   const mensalFiltrado = empresaMensal
     ? mensalRows.filter((r) => r.empresa === empresaMensal)
     : mensalRows;
 
+  const totalDiasTrab = mensalFiltrado.reduce((s, r) => s + r.dias_trabalhados, 0);
+  const totalFaltasJust = mensalFiltrado.reduce((s, r) => s + r.faltas_justificadas, 0);
+  const totalFaltasInjust = mensalFiltrado.reduce((s, r) => s + r.faltas_injustificadas, 0);
+
+  // Dados Individual
   const presencas = indRows.filter((r) => r.status === "Presente").length;
   const justificadas = indRows.filter((r) => r.status === "Falta justificada").length;
   const injustificadas = indRows.filter((r) => r.status === "Falta injustificada").length;
   const dsr = indRows.filter((r) => r.status === "DSR").length;
   const considerados = presencas + justificadas + injustificadas;
-  const pct = considerados > 0 ? ((presencas * 100) / considerados).toFixed(1) : "0.0";
+  const pct =
+    considerados > 0
+      ? ((presencas * 100) / considerados).toFixed(2).replace(".", ",")
+      : "0,00";
 
   const pplSelecionado = ppls.find((p) => p.id === pplId);
+  const observacoesLista = indRows.filter((r) => r.observacao && r.observacao.trim() !== "");
+  const hojeBR = formatDateBR(todayISO());
 
   return (
     <div>
@@ -112,8 +159,9 @@ export function RelatoriosPage() {
 
       {aba === "folha" && (
         <div className="card">
+          <style>{`@media print { @page { size: A4 landscape; margin: 12mm; } }`}</style>
           <div className="no-print" style={{ marginBottom: 16 }}>
-            <h3 className="card-title">Folha Diária de Implantados</h3>
+            <h3 className="card-title">Folha Diária de Saída e Retorno</h3>
             <div className="form-row">
               <div className="field" style={{ maxWidth: 200 }}>
                 <label>Data de Referência</label>
@@ -128,45 +176,75 @@ export function RelatoriosPage() {
               </button>
               {folhaRows.length > 0 && (
                 <button className="btn btn-secondary" onClick={() => window.print()}>
-                  Imprimir / PDF
+                  Imprimir / Salvar PDF
                 </button>
               )}
             </div>
           </div>
 
-          <div className="print-only" style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0 }}>UNIDADE DE PROGRESSÃO DE PONTA GROSSA</h2>
-            <p style={{ margin: "4px 0" }}>
-              <strong>FOLHA DIÁRIA DE FREQUÊNCIA</strong> — Data: {dataFolha}
-            </p>
-          </div>
-
           {folhaRows.length > 0 && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Empresa / Canteiro</th>
-                    <th>Prontuário</th>
-                    <th>Nome do PPL</th>
-                    <th>Alojamento</th>
-                    <th>Observações</th>
-                    <th className="print-only">Assinatura</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {folhaRows.map((r) => (
-                    <tr key={`${r.empresa}-${r.ppl_id}`}>
-                      <td>{r.empresa}</td>
-                      <td>{r.prontuario}</td>
-                      <td>{r.nome}</td>
-                      <td>{r.alojamento || "-"}</td>
-                      <td>{r.observacoes || "-"}</td>
-                      <td className="print-only" style={{ minWidth: 160 }} />
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="report-paper">
+              <div style={{ textAlign: "center", fontWeight: 700, fontSize: 17, marginBottom: 8 }}>
+                FOLHA DIÁRIA DE SAÍDA E RETORNO
+              </div>
+              <div
+                style={{
+                  fontSize: 12,
+                  paddingBottom: 6,
+                  borderBottom: "1px solid #111827",
+                  marginBottom: 16,
+                }}
+              >
+                DATA: {formatDateBR(dataFolha)}
+              </div>
+
+              {Object.entries(folhaPorEmpresa).map(([empresa, lista]) => (
+                <div key={empresa} className="empresa-bloco" style={{ marginBottom: 22 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+                    EMPRESA / CANTEIRO: {empresa}
+                  </div>
+                  <div className="table-wrap">
+                    <table className="folha-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+                      <thead>
+                        <tr>
+                          <th style={{ width: 95 }}>Prontuário</th>
+                          <th style={{ width: "26%" }}>Nome</th>
+                          <th style={{ width: 55 }}>Aloj.</th>
+                          <th style={{ width: 70 }}>Saída</th>
+                          <th style={{ width: 70 }}>Retorno</th>
+                          <th style={{ width: "20%" }}>Informação</th>
+                          <th>Observações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lista.map((r) => (
+                          <tr key={r.ppl_id}>
+                            <td>{r.prontuario}</td>
+                            <td>{r.nome}</td>
+                            <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
+                            <td />
+                            <td />
+                            <td />
+                            <td>{r.observacoes || ""}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 24,
+                      marginTop: 14,
+                      fontSize: 12,
+                    }}
+                  >
+                    <div>Liberado por: _____________________________________</div>
+                    <div>Recebido por: _____________________________________</div>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -174,6 +252,7 @@ export function RelatoriosPage() {
 
       {aba === "mensal" && (
         <div className="card">
+          <style>{`@media print { @page { size: A4 landscape; margin: 12mm; } }`}</style>
           <div className="no-print" style={{ marginBottom: 16 }}>
             <h3 className="card-title">Relatório Mensal de Frequência</h3>
             <div className="form-row">
@@ -186,8 +265,8 @@ export function RelatoriosPage() {
                 />
               </div>
               {mensalRows.length > 0 && (
-                <div className="field" style={{ maxWidth: 260 }}>
-                  <label>Filtrar Empresa</label>
+                <div className="field" style={{ maxWidth: 280 }}>
+                  <label>Empresa / Canteiro</label>
                   <select
                     value={empresaMensal}
                     onChange={(e) => setEmpresaMensal(e.target.value)}
@@ -208,48 +287,112 @@ export function RelatoriosPage() {
               </button>
               {mensalFiltrado.length > 0 && (
                 <button className="btn btn-secondary" onClick={() => window.print()}>
-                  Imprimir / PDF
+                  Imprimir / Salvar PDF
                 </button>
               )}
             </div>
           </div>
 
-          <div className="print-only" style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0 }}>RELATÓRIO MENSAL DE FREQUÊNCIA</h2>
-            <p style={{ margin: "4px 0" }}>
-              UNIDADE DE PROGRESSÃO DE PONTA GROSSA — Referência: {mesRef}
-              {empresaMensal ? ` | Empresa: ${empresaMensal}` : ""}
-            </p>
-          </div>
-
           {mensalFiltrado.length > 0 && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Empresa</th>
-                    <th>Prontuário</th>
-                    <th>Nome do PPL</th>
-                    <th>Dias Trab.</th>
-                    <th>Faltas Just.</th>
-                    <th>Faltas Injust.</th>
-                    <th>DSR</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {mensalFiltrado.map((r) => (
-                    <tr key={`${r.empresa}-${r.ppl_id}`}>
-                      <td>{r.empresa}</td>
-                      <td>{r.prontuario}</td>
-                      <td>{r.nome}</td>
-                      <td>{r.dias_trabalhados}</td>
-                      <td>{r.faltas_justificadas}</td>
-                      <td>{r.faltas_injustificadas}</td>
-                      <td>{r.dsr}</td>
+            <div className="report-paper">
+              <div className="report-banner">RELATÓRIO MENSAL DE FREQUÊNCIA</div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  marginTop: 12,
+                  fontSize: 12,
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>
+                    UNIDADE DE PROGRESSÃO DE PONTA GROSSA
+                  </div>
+                  <div style={{ marginTop: 4 }}>
+                    <strong>EMPRESA:</strong> {empresaMensal || "Todas"}
+                  </div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div>
+                    <strong>REFERÊNCIA:</strong> {formatMesExtenso(mesRef)}
+                  </div>
+                  <div style={{ marginTop: 4 }}>Data de emissão: {hojeBR}</div>
+                </div>
+              </div>
+
+              <div className="report-section-title">RELAÇÃO INDIVIDUAL DE FREQUÊNCIA</div>
+
+              <div className="table-wrap">
+                <table className="report-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 42 }}>Nº</th>
+                      <th style={{ width: 110 }}>PRONTUÁRIO</th>
+                      <th>NOME DO PPL</th>
+                      {!empresaMensal && <th>EMPRESA</th>}
+                      <th style={{ width: 95 }}>DIAS TRAB.</th>
+                      <th style={{ width: 105 }}>FALTAS JUST.</th>
+                      <th style={{ width: 110 }}>FALTAS INJUST.</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {mensalFiltrado.map((r, idx) => (
+                      <tr key={`${r.empresa}-${r.ppl_id}`}>
+                        <td>{idx + 1}</td>
+                        <td>{r.prontuario}</td>
+                        <td>{r.nome}</td>
+                        {!empresaMensal && <td>{r.empresa}</td>}
+                        <td>{r.dias_trabalhados}</td>
+                        <td>{r.faltas_justificadas}</td>
+                        <td>{r.faltas_injustificadas}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="report-section-title">RESUMO GERAL</div>
+              <div
+                style={{
+                  background: "#f1f5f9",
+                  border: "1px solid #cbd5e1",
+                  padding: "8px 12px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 12,
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                <span>PPLs relacionados: {mensalFiltrado.length}</span>
+                <span>Dias trabalhados: {totalDiasTrab}</span>
+                <span>Faltas justificadas: {totalFaltasJust}</span>
+                <span>Faltas injustificadas: {totalFaltasInjust}</span>
+              </div>
+
+              <div className="report-section-title">DECLARAÇÃO DE CONFERÊNCIA</div>
+              <p style={{ fontSize: 12, margin: "4px 0 0", lineHeight: 1.5 }}>
+                Declaramos que os registros de frequência relacionados neste documento foram
+                apresentados para conferência e aprovação da empresa. Este relatório demonstra
+                exclusivamente os registros de frequência, não contemplando cálculo de valores ou
+                pagamentos.
+              </p>
+
+              <div className="sig-row">
+                <div className="sig-box">
+                  <div className="sig-line" />
+                  <div style={{ fontWeight: 700 }}>RESPONSÁVEL PELA EMPRESA</div>
+                  <div style={{ marginTop: 4 }}>Data: ____/____/______</div>
+                </div>
+                <div className="sig-box">
+                  <div className="sig-line" />
+                  <div style={{ fontWeight: 700 }}>RESPONSÁVEL PELA UNIDADE</div>
+                  <div style={{ marginTop: 4 }}>Data: ____/____/______</div>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -257,6 +400,7 @@ export function RelatoriosPage() {
 
       {aba === "individual" && (
         <div className="card">
+          <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } }`}</style>
           <div className="no-print" style={{ marginBottom: 16 }}>
             <h3 className="card-title">Relatório Individual de Frequência</h3>
             <div className="form-row">
@@ -287,70 +431,185 @@ export function RelatoriosPage() {
                 />
               </div>
               <button className="btn btn-primary" onClick={gerarIndividual}>
-                Consultar
+                Gerar Relatório
               </button>
-              {indRows.length > 0 && (
+              {indCarregado && indRows.length > 0 && (
                 <button className="btn btn-secondary" onClick={() => window.print()}>
-                  Imprimir / PDF
+                  Imprimir / Salvar PDF
                 </button>
               )}
             </div>
           </div>
 
-          <div className="print-only" style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0 }}>RELATÓRIO INDIVIDUAL DE FREQUÊNCIA</h2>
-            <p style={{ margin: "4px 0" }}>
-              PPL: {pplSelecionado?.prontuario} — {pplSelecionado?.nome} | Período:{" "}
-              {dataIni} a {dataFim}
+          {indCarregado && indRows.length === 0 && (
+            <p style={{ color: "var(--muted)" }}>
+              Não existem lançamentos para este PPL no período selecionado.
             </p>
-          </div>
+          )}
 
           {indRows.length > 0 && (
-            <>
-              <div className="grid-4" style={{ marginBottom: 16 }}>
-                <div className="stat-card">
-                  <div className="stat-label">Presenças</div>
-                  <div className="stat-value">{presencas}</div>
+            <div className="report-paper">
+              <div className="report-banner">RELATÓRIO INDIVIDUAL DE FREQUÊNCIA</div>
+              <div
+                style={{
+                  textAlign: "center",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  padding: "10px 0 8px",
+                  borderBottom: "1px solid #d9e7f2",
+                }}
+              >
+                UNIDADE DE PROGRESSÃO DE PONTA GROSSA
+              </div>
+
+              <div
+                style={{
+                  background: "#edf3f8",
+                  padding: 12,
+                  marginTop: 14,
+                  borderRadius: 4,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: "#192d46",
+                    marginBottom: 8,
+                  }}
+                >
+                  IDENTIFICAÇÃO DO PPL
                 </div>
-                <div className="stat-card">
-                  <div className="stat-label">Faltas Just.</div>
-                  <div className="stat-value">{justificadas}</div>
+                <div style={{ display: "flex", gap: 40, flexWrap: "wrap" }}>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700 }}>PRONTUÁRIO</div>
+                    <div style={{ fontSize: 15 }}>{pplSelecionado?.prontuario}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700 }}>NOME</div>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>
+                      {pplSelecionado?.nome}
+                    </div>
+                  </div>
                 </div>
-                <div className="stat-card">
-                  <div className="stat-label">Faltas Injust.</div>
-                  <div className="stat-value">{injustificadas}</div>
+                <div style={{ fontSize: 11, marginTop: 8 }}>
+                  <strong>PERÍODO:</strong> {formatDateBR(dataIni)} a {formatDateBR(dataFim)}
                 </div>
-                <div className="stat-card">
-                  <div className="stat-label">DSR / % Presença</div>
-                  <div className="stat-value">
-                    {dsr} <span style={{ fontSize: 15, color: "var(--muted)" }}>({pct}%)</span>
+              </div>
+
+              <div className="report-section-title">RESUMO DA FREQUÊNCIA</div>
+              <div className="grid-4">
+                <div className="stat-card" style={{ textAlign: "center" }}>
+                  <div className="stat-label" style={{ fontSize: 10 }}>
+                    PRESENÇAS
+                  </div>
+                  <div className="stat-value" style={{ color: "#15803d", fontSize: 22 }}>
+                    {presencas}
+                  </div>
+                </div>
+                <div className="stat-card" style={{ textAlign: "center" }}>
+                  <div className="stat-label" style={{ fontSize: 10 }}>
+                    FALTAS JUSTIFICADAS
+                  </div>
+                  <div className="stat-value" style={{ color: "#b45309", fontSize: 22 }}>
+                    {justificadas}
+                  </div>
+                </div>
+                <div className="stat-card" style={{ textAlign: "center" }}>
+                  <div className="stat-label" style={{ fontSize: 10 }}>
+                    FALTAS INJUSTIFICADAS
+                  </div>
+                  <div className="stat-value" style={{ color: "#b91c1c", fontSize: 22 }}>
+                    {injustificadas}
+                  </div>
+                </div>
+                <div className="stat-card" style={{ textAlign: "center" }}>
+                  <div className="stat-label" style={{ fontSize: 10 }}>
+                    DSR
+                  </div>
+                  <div className="stat-value" style={{ color: "#475569", fontSize: 22 }}>
+                    {dsr}
                   </div>
                 </div>
               </div>
 
+              <div
+                style={{
+                  background: "#eaf4ec",
+                  padding: "12px 16px",
+                  marginTop: 10,
+                  textAlign: "center",
+                  borderRadius: 4,
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#192d46" }}>
+                  PERCENTUAL DE FREQUÊNCIA
+                </div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: "#15803d", margin: "2px 0" }}>
+                  {pct}%
+                </div>
+                <div style={{ fontSize: 11, color: "#334155" }}>
+                  {presencas} presenças em {considerados} dias considerados
+                </div>
+              </div>
+
+              <div className="report-section-title">HISTÓRICO DIÁRIO</div>
               <div className="table-wrap">
-                <table>
+                <table className="report-table">
                   <thead>
                     <tr>
-                      <th>Data</th>
-                      <th>Empresa</th>
-                      <th>Status</th>
-                      <th>Observação</th>
+                      <th style={{ width: 95 }}>DATA</th>
+                      <th>EMPRESA</th>
+                      <th style={{ width: 150 }}>STATUS</th>
+                      <th>OBSERVAÇÃO</th>
                     </tr>
                   </thead>
                   <tbody>
                     {indRows.map((r) => (
                       <tr key={r.data}>
-                        <td>{r.data}</td>
+                        <td>{formatDateBR(r.data)}</td>
                         <td>{r.empresa}</td>
                         <td>{r.status}</td>
-                        <td>{r.observacao || "-"}</td>
+                        <td>{r.observacao || ""}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </>
+
+              {observacoesLista.length > 0 && (
+                <>
+                  <div className="report-section-title">JUSTIFICATIVAS E OBSERVAÇÕES</div>
+                  <div
+                    style={{
+                      background: "#f8fafc",
+                      border: "1px solid #e2e8f0",
+                      padding: "8px 12px",
+                      fontSize: 12,
+                    }}
+                  >
+                    {observacoesLista.map((o) => (
+                      <div key={o.data} style={{ marginBottom: 4 }}>
+                        {formatDateBR(o.data)} - {o.status}: {o.observacao}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div
+                style={{
+                  marginTop: 20,
+                  fontSize: 11,
+                  color: "#475569",
+                  display: "flex",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span>Emitido em: {hojeBR}</span>
+                <span>Unidade de Progressão de Ponta Grossa</span>
+              </div>
+            </div>
           )}
         </div>
       )}
