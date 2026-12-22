@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { api } from "../api";
 import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
 
@@ -24,6 +25,7 @@ export function ImplantacoesPage() {
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [processando, setProcessando] = useState(false);
 
   async function carregar() {
     setCarregando(true);
@@ -64,8 +66,10 @@ export function ImplantacoesPage() {
 
   async function handleExecutar(e: React.FormEvent) {
     e.preventDefault();
+    if (processando) return;
     setErro("");
     setSucesso("");
+    setProcessando(true);
     try {
       if (modo === "implantar") {
         await api.implantarLote({
@@ -96,6 +100,8 @@ export function ImplantacoesPage() {
       await carregar();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro na operação.");
+    } finally {
+      setProcessando(false);
     }
   }
 
@@ -200,9 +206,22 @@ export function ImplantacoesPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={selecionados.length === 0}
+              disabled={selecionados.length === 0 || processando}
             >
-              Confirmar ({selecionados.length} selecionado{selecionados.length === 1 ? "" : "s"})
+              {processando ? (
+                <>
+                  <Loader2 size={16} className="spin" />
+                  {modo === "implantar"
+                    ? "Implantando..."
+                    : modo === "transferir"
+                    ? "Transferindo..."
+                    : "Desimplantando..."}
+                </>
+              ) : (
+                `Confirmar (${selecionados.length} selecionado${
+                  selecionados.length === 1 ? "" : "s"
+                })`
+              )}
             </button>
           </div>
         </form>
