@@ -5,6 +5,7 @@ import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
 import { formatDateBR, todayISO } from "../utils/date";
 
 type Modo = "implantar" | "transferir" | "desimplantar";
+const MAX_PRONTUARIOS = 20;
 
 export function ImplantacoesPage() {
   const [modo, setModo] = useState<Modo>("implantar");
@@ -55,14 +56,26 @@ export function ImplantacoesPage() {
   }
 
   function toggleSelecionado(pplId: number) {
-    setSelecionados((prev) =>
-      prev.includes(pplId) ? prev.filter((id) => id !== pplId) : [...prev, pplId]
-    );
+    setSelecionados((prev) => {
+      if (prev.includes(pplId)) {
+        return prev.filter((id) => id !== pplId);
+      }
+      if (prev.length >= MAX_PRONTUARIOS) {
+        setErro(`O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`);
+        return prev;
+      }
+      setErro("");
+      return [...prev, pplId];
+    });
   }
 
   async function handleExecutar(e: React.FormEvent) {
     e.preventDefault();
     if (processando) return;
+    if (selecionados.length > MAX_PRONTUARIOS) {
+      setErro(`O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`);
+      return;
+    }
     setErro("");
     setSucesso("");
     setProcessando(true);
@@ -261,11 +274,24 @@ export function ImplantacoesPage() {
                           listaSelecao.length > 0 &&
                           selecionados.length === listaSelecao.length
                         }
-                        onChange={(e) =>
-                          setSelecionados(
-                            e.target.checked ? listaSelecao.map((i) => i.ppl_id) : []
-                          )
-                        }
+                        onChange={(e) => {
+                          if (!e.target.checked) {
+                            setSelecionados([]);
+                            setErro("");
+                            return;
+                          }
+                          if (listaSelecao.length > MAX_PRONTUARIOS) {
+                            setErro(
+                              `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários. Foram selecionados os 20 primeiros.`
+                            );
+                            setSelecionados(
+                              listaSelecao.slice(0, MAX_PRONTUARIOS).map((i) => i.ppl_id)
+                            );
+                          } else {
+                            setErro("");
+                            setSelecionados(listaSelecao.map((i) => i.ppl_id));
+                          }
+                        }}
                       />
                     </th>
                     <th>Prontuário</th>
