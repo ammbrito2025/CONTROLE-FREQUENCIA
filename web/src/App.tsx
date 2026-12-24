@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { api, getToken, setToken } from "./api";
+import { GlobalProgressOverlay } from "./components/GlobalProgressOverlay";
 import { ModalSincroniaSigep } from "./components/ModalSincroniaSigep";
 import { ModalTrocarSenha } from "./components/ModalTrocarSenha";
 import { FrequenciaPage } from "./pages/FrequenciaPage";
@@ -322,6 +323,8 @@ export default function App() {
           onCancelar={() => setMostrarTrocarSenha(false)}
         />
       )}
+
+      <GlobalProgressOverlay />
     </div>
   );
 }

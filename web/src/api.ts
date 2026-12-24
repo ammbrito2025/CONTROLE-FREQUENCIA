@@ -23,6 +23,40 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 const BASE_URL = `${SUPABASE_URL}/functions/v1/app-api`;
 const TOKEN_KEY = "cf_session_token";
 
+export interface MutationProgressState {
+  active: boolean;
+  label: string;
+}
+
+type ProgressListener = (state: MutationProgressState) => void;
+const progressListeners = new Set<ProgressListener>();
+let activeMutations = 0;
+
+export function onMutationProgress(listener: ProgressListener): () => void {
+  progressListeners.add(listener);
+  return () => progressListeners.delete(listener);
+}
+
+function notifyProgress(state: MutationProgressState) {
+  progressListeners.forEach((fn) => fn(state));
+}
+
+function getActionLabel(method: string, path: string): string {
+  if (path.startsWith("/implantacoes/lote")) return "Implantando PPLs em lote...";
+  if (path.startsWith("/implantacoes/transferir-lote")) return "Transferindo PPLs em lote...";
+  if (path.startsWith("/implantacoes/desimplantar-lote")) return "Desimplantando PPLs em lote...";
+  if (path.startsWith("/frequencias/lote")) return "Salvando frequências...";
+  if (path.startsWith("/frequencias/corrigir")) return "Salvando alteração de frequência...";
+  if (path.startsWith("/sincronizacao/sigep")) return "Sincronizando base de PPLs (SIGEP)...";
+  if (path.startsWith("/sincronizacao/pular")) return "Registrando salto de sincronia...";
+  if (path.startsWith("/ppls")) return "Salvando dados do PPL...";
+  if (path.startsWith("/setores")) return "Salvando empresa / canteiro...";
+  if (path.startsWith("/usuarios")) return "Atualizando usuário...";
+  if (path.startsWith("/auth/trocar-senha")) return "Atualizando senha...";
+  if (path.startsWith("/auth/login")) return "Autenticando...";
+  return method === "DELETE" ? "Excluindo registro..." : "Processando operação no banco...";
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -55,37 +89,48 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (isMutation) {
     console.log(`[DB ->] ${method} ${path}`, sanitizeBody(options.body));
+    activeMutations++;
+    notifyProgress({ active: true, label: getActionLabel(method, path) });
   }
 
-  const token = getToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    apikey: SUPABASE_KEY,
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  try {
+    const token = getToken();
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_KEY,
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    const elapsedMs = Math.round(performance.now() - startedAt);
+
+    if (!res.ok) {
+      const msg = data?.error || `Erro HTTP ${res.status}`;
+      console.error(`[DB ERRO] ${method} ${path} (${elapsedMs}ms):`, msg, data);
+      throw new Error(msg);
+    }
+
+    if (isMutation) {
+      console.log(`[DB OK] ${method} ${path} (${elapsedMs}ms)`, data);
+    }
+
+    return data as T;
+  } finally {
+    if (isMutation) {
+      activeMutations = Math.max(0, activeMutations - 1);
+      if (activeMutations === 0) {
+        notifyProgress({ active: false, label: "" });
+      }
+    }
   }
-
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
-
-  const data = await res.json().catch(() => ({}));
-  const elapsedMs = Math.round(performance.now() - startedAt);
-
-  if (!res.ok) {
-    const msg = data?.error || `Erro HTTP ${res.status}`;
-    console.error(`[DB ERRO] ${method} ${path} (${elapsedMs}ms):`, msg, data);
-    throw new Error(msg);
-  }
-
-  if (isMutation) {
-    console.log(`[DB OK] ${method} ${path} (${elapsedMs}ms)`, data);
-  }
-
-  return data as T;
 }
 
 export const api = {
