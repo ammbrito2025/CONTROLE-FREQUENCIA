@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loader2, Lock, ShieldCheck, User } from "lucide-react";
 import { api, setToken } from "../api";
 import type { UsuarioSessao } from "../types";
 
@@ -41,82 +42,157 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
 
   return (
     <div className="login-wrapper">
-      <div className="login-card">
-        <div style={{ textAlign: "center", marginBottom: 20 }}>
-          <h1 style={{ margin: 0, fontSize: 22, color: "var(--navy-900)" }}>
-            CONTROLE DE FREQUÊNCIA
-          </h1>
-          <p style={{ margin: "6px 0 0", color: "var(--muted)", fontSize: 14 }}>
-            {existeUsuario
-              ? "Acesse com suas credenciais"
-              : "Primeiro Acesso — Cadastre o Administrador"}
-          </p>
+      <header className="pp-gov-bar">
+        <div>
+          <strong>GOVERNO DO ESTADO DO PARANÁ</strong> · Secretaria da Segurança Pública
         </div>
+        <div>Polícia Penal do Paraná — DEPPEN</div>
+      </header>
 
-        {erro && <div className="alert alert-error">{erro}</div>}
-
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {!existeUsuario && (
-            <div className="field">
-              <label>Nome completo</label>
-              <input
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Nome do administrador"
-                required
-              />
-            </div>
-          )}
-
-          <div className="field">
-            <label>Login</label>
-            <input
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              placeholder="Seu login"
-              autoFocus
-              required
+      <main className="login-main">
+        <div className="login-shell">
+          <section className="login-brand-panel">
+            <img
+              src="/logo-policia-penal-pr.png"
+              alt="Brasão Polícia Penal do Paraná"
+              className="login-logo"
             />
-          </div>
+            <span className="login-brand-badge">Polícia Penal · PR</span>
+            <h1 style={{ margin: 0, fontSize: 21, letterSpacing: 0.5, lineHeight: 1.3 }}>
+              CONTROLE DE FREQUÊNCIA
+            </h1>
+            <p
+              style={{
+                margin: "8px 0 0",
+                fontSize: 13.5,
+                color: "#cbd5e1",
+                lineHeight: 1.5,
+              }}
+            >
+              Unidade de Progressão de Ponta Grossa
+              <br />
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>PEPG-UP · Gestão de Canteiros</span>
+            </p>
+          </section>
 
-          <div className="field">
-            <label>Senha</label>
-            <input
-              type="password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder="Sua senha"
-              required
-            />
-          </div>
-
-          {!existeUsuario && (
-            <div className="field">
-              <label>Confirmar senha</label>
-              <input
-                type="password"
-                value={confirmarSenha}
-                onChange={(e) => setConfirmarSenha(e.target.value)}
-                placeholder="Repita a senha"
-                required
-              />
+          <section className="login-card">
+            <div style={{ marginBottom: 20 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  color: "var(--navy-800)",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: 0.6,
+                  marginBottom: 6,
+                }}
+              >
+                <ShieldCheck size={16} />
+                Acesso Institucional
+              </div>
+              <h2 style={{ margin: 0, fontSize: 20, color: "#0f172a" }}>
+                {existeUsuario ? "Entrar no Sistema" : "Primeiro Acesso"}
+              </h2>
+              <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: 13.5 }}>
+                {existeUsuario
+                  ? "Informe seu login e senha de servidor."
+                  : "Cadastre o primeiro administrador do sistema."}
+              </p>
             </div>
-          )}
 
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={carregando}
-            style={{ width: "100%", marginTop: 6, padding: "11px 16px" }}
-          >
-            {carregando
-              ? "Processando..."
-              : existeUsuario
-              ? "Entrar"
-              : "Cadastrar Administrador e Entrar"}
-          </button>
-        </form>
-      </div>
+            {erro && <div className="alert alert-error">{erro}</div>}
+
+            <form
+              onSubmit={handleSubmit}
+              style={{ display: "flex", flexDirection: "column", gap: 14 }}
+            >
+              {!existeUsuario && (
+                <div className="field">
+                  <label>Nome completo</label>
+                  <input
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Nome do administrador"
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="field">
+                <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <User size={14} />
+                  Login
+                </label>
+                <input
+                  value={login}
+                  onChange={(e) => setLogin(e.target.value)}
+                  placeholder="Digite seu login"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <Lock size={14} />
+                  Senha
+                </label>
+                <input
+                  type="password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  placeholder="Digite sua senha"
+                  required
+                />
+              </div>
+
+              {!existeUsuario && (
+                <div className="field">
+                  <label>Confirmar senha</label>
+                  <input
+                    type="password"
+                    value={confirmarSenha}
+                    onChange={(e) => setConfirmarSenha(e.target.value)}
+                    placeholder="Repita a senha"
+                    required
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={carregando}
+                style={{
+                  width: "100%",
+                  marginTop: 6,
+                  padding: "11px 16px",
+                  background: "#0f2942",
+                }}
+              >
+                {carregando ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Autenticando...
+                  </>
+                ) : existeUsuario ? (
+                  "Entrar"
+                ) : (
+                  "Cadastrar Administrador e Entrar"
+                )}
+              </button>
+            </form>
+          </section>
+        </div>
+      </main>
+
+      <footer className="login-footer">
+        Polícia Penal do Paraná · Sistema de Controle de Frequência · Acesso restrito a servidores
+        autorizados
+      </footer>
     </div>
   );
 }
