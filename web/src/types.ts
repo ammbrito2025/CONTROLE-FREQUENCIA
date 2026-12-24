@@ -91,3 +91,27 @@ export interface RelatorioIndividualRow {
   status: StatusFrequencia;
   observacao: string;
 }
+
+export interface StatusSincronizacao {
+  sincronizadoHoje: boolean;
+  dataHoje: string;
+  ultimaSincronizacao: {
+    id: number;
+    data_referencia: string;
+    arquivo_nome: string | null;
+    total_arquivo: number;
+    inseridos: number;
+    atualizados: number;
+    inativados: number;
+    criado_em: string;
+    usuario_nome: string;
+  } | null;
+}
+
+export interface ResultadoSincronizacao {
+  ok: boolean;
+  totalArquivo: number;
+  inseridos: number;
+  atualizados: number;
+  inativados: number;
+}

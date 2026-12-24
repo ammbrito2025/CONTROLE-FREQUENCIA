@@ -5,10 +5,12 @@ import {
   ClipboardCheck,
   FileBarChart2,
   LogOut,
+  RefreshCw,
   Shield,
   Users,
 } from "lucide-react";
 import { api, getToken, setToken } from "./api";
+import { ModalSincroniaSigep } from "./components/ModalSincroniaSigep";
 import { FrequenciaPage } from "./pages/FrequenciaPage";
 import { ImplantacoesPage } from "./pages/ImplantacoesPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -16,7 +18,8 @@ import { PPLsPage } from "./pages/PPLsPage";
 import { RelatoriosPage } from "./pages/RelatoriosPage";
 import { SetoresPage } from "./pages/SetoresPage";
 import { UsuariosPage } from "./pages/UsuariosPage";
-import type { UsuarioSessao } from "./types";
+import type { StatusSincronizacao, UsuarioSessao } from "./types";
+import { formatDateBR } from "./utils/date";
 
 type PageKey =
   | "frequencia"
@@ -41,6 +44,22 @@ export default function App() {
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
   const [pagina, setPagina] = useState<PageKey>("frequencia");
 
+  const [statusSync, setStatusSync] = useState<StatusSincronizacao | null>(null);
+  const [mostrarModalSync, setMostrarModalSync] = useState(false);
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  async function verificarSincronia() {
+    try {
+      const st = await api.statusSincronizacao();
+      setStatusSync(st);
+      if (!st.sincronizadoHoje) {
+        setMostrarModalSync(true);
+      }
+    } catch {
+      // Se falhar a checagem, não trava o acesso
+    }
+  }
+
   useEffect(() => {
     async function init() {
       try {
@@ -49,6 +68,7 @@ export default function App() {
         if (status.existeUsuario && getToken()) {
           const me = await api.me();
           setUsuario(me.user);
+          await verificarSincronia();
         }
       } catch {
         setToken(null);
@@ -63,6 +83,8 @@ export default function App() {
   function sair() {
     setToken(null);
     setUsuario(null);
+    setStatusSync(null);
+    setMostrarModalSync(false);
   }
 
   if (carregando) {
@@ -82,6 +104,7 @@ export default function App() {
         onSuccess={(u) => {
           setExisteUsuario(true);
           setUsuario(u);
+          verificarSincronia();
         }}
       />
     );
@@ -166,12 +189,21 @@ export default function App() {
       <main className="main-area">
         <header className="topbar">
           <h2>{PAGE_TITLES[pagina]}</h2>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>
-            Conectado ao Supabase
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setMostrarModalSync(true)}
+            >
+              <RefreshCw size={14} />
+              {statusSync?.sincronizadoHoje
+                ? `SIGEP sincronizado (${formatDateBR(statusSync.dataHoje)})`
+                : "Sincronizar SIGEP"}
+            </button>
+          </div>
         </header>
 
-        <div className="content">
+        <div className="content" key={syncVersion}>
           {pagina === "frequencia" && <FrequenciaPage />}
           {pagina === "implantacoes" && <ImplantacoesPage />}
           {pagina === "ppls" && <PPLsPage />}
@@ -182,6 +214,21 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {mostrarModalSync && (
+        <ModalSincroniaSigep
+          status={statusSync}
+          onConcluido={async () => {
+            setMostrarModalSync(false);
+            const st = await api.statusSincronizacao().catch(() => null);
+            if (st) setStatusSync(st);
+            setSyncVersion((v) => v + 1);
+          }}
+          onPulado={() => {
+            setMostrarModalSync(false);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -7,8 +7,10 @@ import type {
   PPLDisponivel,
   RelatorioIndividualRow,
   RelatorioMensalRow,
+  ResultadoSincronizacao,
   Setor,
   StatusFrequencia,
+  StatusSincronizacao,
   UsuarioItem,
   UsuarioSessao,
 } from "./types";
@@ -96,6 +98,18 @@ export const api = {
       body: JSON.stringify(body),
     }),
   me: () => request<{ user: UsuarioSessao }>("/auth/me"),
+
+  statusSincronizacao: () => request<StatusSincronizacao>("/sincronizacao/status"),
+  sincronizarSigep: (body: {
+    arquivoNome: string;
+    ppls: { prontuario: string; nome: string; alojamento: string | null }[];
+  }) =>
+    request<ResultadoSincronizacao>("/sincronizacao/sigep", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  pularSincronizacao: () =>
+    request<{ ok: boolean }>("/sincronizacao/pular", { method: "POST" }),
 
   listarSetores: (somenteAtivos = false) =>
     request<Setor[]>(`/setores?somenteAtivos=${somenteAtivos}`),
