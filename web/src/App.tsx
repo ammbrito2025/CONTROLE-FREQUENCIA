@@ -158,8 +158,15 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <h1>CONTROLE DE FREQUÊNCIA</h1>
-          <p>Unidade de Progressão</p>
+          <img
+            src="/logo-policia-penal-pr.png"
+            alt="Polícia Penal PR"
+            className="sidebar-logo"
+          />
+          <div>
+            <h1>CONTROLE DE FREQUÊNCIA</h1>
+            <p>Polícia Penal PR · PEPG-UP</p>
+          </div>
         </div>
 
         <nav className="sidebar-nav">
@@ -251,7 +258,12 @@ export default function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <h2>{PAGE_TITLES[pagina]}</h2>
+          <div>
+            <h2>{PAGE_TITLES[pagina]}</h2>
+            <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
+              Polícia Penal do Paraná · Unidade de Progressão de Ponta Grossa
+            </div>
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button
               type="button"
