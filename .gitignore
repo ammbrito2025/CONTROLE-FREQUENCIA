@@ -1,43 +1,14 @@
-# Build results
-[Dd]ebug/
-[Dd]ebugPublic/
-[Rr]elease/
-[Rr]eleases/
-x64/
-x86/
-[Ww][Ii][Nn]32/
-[Aa][Rr][Mm]/
-[Aa][Rr][Mm]64/
-bld/
-[Bb]in/
-[Oo]bj/
-[Ll]og/
-[Ll]ogs/
-publish/
+# Node / React
+node_modules/
+web/node_modules/
+web/dist/
+.env.local
+.env.*.local
 
-# Visual Studio / IDE
-.vs/
-.vscode/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
-*.cache
-
-# Bancos de dados locais
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
+# Referências locais
+Dist/
 
 # Arquivos do sistema
 Thumbs.db
 Desktop.ini
 .DS_Store
-
-# Node / React
-node_modules/
-web/dist/
-.env.local
-.env.*.local

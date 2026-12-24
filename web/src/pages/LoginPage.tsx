@@ -6,10 +6,11 @@ import { sanitizarTextoSeguro, validarLoginSeguro } from "../utils/security";
 
 interface Props {
   existeUsuario: boolean;
+  avisoInatividade?: string | null;
   onSuccess: (user: UsuarioSessao) => void;
 }
 
-export function LoginPage({ existeUsuario, onSuccess }: Props) {
+export function LoginPage({ existeUsuario, avisoInatividade, onSuccess }: Props) {
   const [nome, setNome] = useState("");
   const [login, setLogin] = useState("");
   const [senha, setSenha] = useState("");
@@ -117,6 +118,18 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
               </p>
             </div>
 
+            {avisoInatividade && !erro && (
+              <div
+                className="alert"
+                style={{
+                  background: "#fef3c7",
+                  color: "#92400e",
+                  border: "1px solid #fde68a",
+                }}
+              >
+                {avisoInatividade}
+              </div>
+            )}
             {erro && <div className="alert alert-error">{erro}</div>}
 
             <form

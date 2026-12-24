@@ -46,6 +46,7 @@ export default function App() {
   const [carregando, setCarregando] = useState(true);
   const [existeUsuario, setExisteUsuario] = useState(true);
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
+  const [avisoInatividade, setAvisoInatividade] = useState<string | null>(null);
   const [pagina, setPagina] = useState<PageKey>("frequencia");
 
   const [statusSync, setStatusSync] = useState<StatusSincronizacao | null>(null);
@@ -84,12 +85,42 @@ export default function App() {
     init();
   }, []);
 
-  function sair() {
+  function sair(motivo?: string) {
     setToken(null);
     setUsuario(null);
     setStatusSync(null);
     setMostrarModalSync(false);
+    setAvisoInatividade(motivo ?? null);
   }
+
+  // Logout automático após 30 minutos de inatividade
+  useEffect(() => {
+    if (!usuario) return;
+    const INATIVIDADE_MS = 30 * 60 * 1000;
+    let timer: number;
+
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        sair("Sessão encerrada automaticamente após 30 minutos de inatividade.");
+      }, INATIVIDADE_MS);
+    };
+
+    const eventos: (keyof WindowEventMap)[] = [
+      "mousemove",
+      "mousedown",
+      "keydown",
+      "scroll",
+      "touchstart",
+    ];
+    eventos.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      window.clearTimeout(timer);
+      eventos.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [usuario]);
 
   if (carregando) {
     return (
@@ -105,7 +136,9 @@ export default function App() {
     return (
       <LoginPage
         existeUsuario={existeUsuario}
+        avisoInatividade={avisoInatividade}
         onSuccess={(u) => {
+          setAvisoInatividade(null);
           setExisteUsuario(true);
           setUsuario(u);
           verificarSincronia();
@@ -191,7 +224,7 @@ export default function App() {
           <button
             className="btn btn-secondary btn-sm"
             style={{ width: "100%" }}
-            onClick={sair}
+            onClick={() => sair()}
           >
             <LogOut size={14} />
             Sair
