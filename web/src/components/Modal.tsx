@@ -6,22 +6,29 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   maxWidth?: number;
+  closeOnBackdrop?: boolean;
 }
 
-export function Modal({ title, onClose, children, maxWidth = 500 }: ModalProps) {
+export function Modal({
+  title,
+  onClose,
+  children,
+  maxWidth = 500,
+  closeOnBackdrop = true,
+}: ModalProps) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && closeOnBackdrop) onClose();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, closeOnBackdrop]);
 
   return (
     <div
       className="modal-backdrop"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal-card" style={{ maxWidth }}>

@@ -26,6 +26,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
   const [salvandoSenha, setSalvandoSenha] = useState(false);
 
   const [erro, setErro] = useState("");
+  const [erroModal, setErroModal] = useState("");
   const [sucesso, setSucesso] = useState("");
 
   async function carregar() {
@@ -46,6 +47,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
 
   function abrirNovo() {
     setErro("");
+    setErroModal("");
     setEditId(null);
     setNome("");
     setLogin("");
@@ -56,6 +58,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
 
   function abrirEditar(u: UsuarioItem) {
     setErro("");
+    setErroModal("");
     setEditId(u.id);
     setNome(u.nome);
     setLogin(u.login);
@@ -68,11 +71,12 @@ export function UsuariosPage({ usuarioLogado }: Props) {
     e.preventDefault();
     if (salvando) return;
     setErro("");
+    setErroModal("");
     setSucesso("");
     if (!editId) {
       const erroSenha = validarSenhaForte(senha);
       if (erroSenha) {
-        setErro(erroSenha);
+        setErroModal(erroSenha);
         return;
       }
     }
@@ -88,7 +92,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
       setModalFormAberto(false);
       await carregar();
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro ao salvar usuário.");
+      setErroModal(err instanceof Error ? err.message : "Erro ao salvar usuário.");
     } finally {
       setSalvando(false);
     }
@@ -110,10 +114,11 @@ export function UsuariosPage({ usuarioLogado }: Props) {
     e.preventDefault();
     if (!resetUsuario || salvandoSenha) return;
     setErro("");
+    setErroModal("");
     setSucesso("");
     const erroSenha = validarSenhaForte(novaSenha);
     if (erroSenha) {
-      setErro(erroSenha);
+      setErroModal(erroSenha);
       return;
     }
     setSalvandoSenha(true);
@@ -123,7 +128,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
       setResetUsuario(null);
       setNovaSenha("");
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro ao redefinir senha.");
+      setErroModal(err instanceof Error ? err.message : "Erro ao redefinir senha.");
     } finally {
       setSalvandoSenha(false);
     }
@@ -210,6 +215,7 @@ export function UsuariosPage({ usuarioLogado }: Props) {
                         className="btn btn-secondary btn-sm"
                         onClick={() => {
                           setErro("");
+                          setErroModal("");
                           setResetUsuario(u);
                           setNovaSenha("");
                         }}
@@ -240,7 +246,9 @@ export function UsuariosPage({ usuarioLogado }: Props) {
           title={editId ? "Editar Usuário" : "Novo Usuário"}
           onClose={() => !salvando && setModalFormAberto(false)}
           maxWidth={480}
+          closeOnBackdrop={false}
         >
+          {erroModal && <div className="alert alert-error">{erroModal}</div>}
           <form
             onSubmit={handleSalvar}
             style={{ display: "flex", flexDirection: "column", gap: 12 }}
@@ -315,7 +323,9 @@ export function UsuariosPage({ usuarioLogado }: Props) {
           title="Redefinir Senha"
           onClose={() => !salvandoSenha && setResetUsuario(null)}
           maxWidth={440}
+          closeOnBackdrop={false}
         >
+          {erroModal && <div className="alert alert-error">{erroModal}</div>}
           <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 0 }}>
             Usuário: <strong>{resetUsuario.nome}</strong> ({resetUsuario.login})
           </p>
