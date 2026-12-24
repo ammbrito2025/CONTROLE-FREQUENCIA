@@ -17,6 +17,8 @@ export function FrequenciaPage() {
   const [dataRef, setDataRef] = useState<string>(todayISO());
   const [linhas, setLinhas] = useState<FrequenciaPPLRow[]>([]);
 
+  const hoje = todayISO();
+  const dataFutura = Boolean(dataRef && dataRef > hoje);
   const statusPadrao: StatusFrequencia = isWeekendISO(dataRef) ? "DSR" : "Presente";
 
   const [selecionadoPplId, setSelecionadoPplId] = useState<number | null>(null);
@@ -59,6 +61,14 @@ export function FrequenciaPage() {
 
   async function carregarPPLs() {
     if (!setorId || !dataRef) return;
+    if (dataRef > todayISO()) {
+      setLinhas([]);
+      setSelecionadoPplId(null);
+      setModalEditarAberto(false);
+      setSucesso("");
+      setErro("Não é permitido atribuir frequência para data futura.");
+      return;
+    }
     setErro("");
     setSucesso("");
     setCarregando(true);
@@ -99,6 +109,10 @@ export function FrequenciaPage() {
   }
 
   async function handleSalvar() {
+    if (dataRef > todayISO()) {
+      setErro("Não é permitido atribuir frequência para data futura.");
+      return;
+    }
     const pendentes = linhas.filter((l) => !l.ja_registrado);
     if (pendentes.length === 0) {
       setErro("Não existem frequências pendentes para salvar.");
@@ -146,6 +160,10 @@ export function FrequenciaPage() {
 
   async function handleConfirmarEdicao(e: React.FormEvent) {
     e.preventDefault();
+    if (dataRef > todayISO()) {
+      setErro("Não é permitido alterar frequência para data futura.");
+      return;
+    }
     const alvo = linhas.find((l) => l.ppl_id === selecionadoPplId);
     if (!alvo || !confirmouAlteracao) return;
 
@@ -299,7 +317,16 @@ export function FrequenciaPage() {
             <input
               type="date"
               value={dataRef}
-              onChange={(e) => setDataRef(e.target.value)}
+              max={hoje}
+              onChange={(e) => {
+                const novaData = e.target.value;
+                if (novaData && novaData > todayISO()) {
+                  setErro("Não é permitido atribuir frequência para data futura.");
+                  setSucesso("");
+                  return;
+                }
+                setDataRef(novaData);
+              }}
             />
           </div>
           <button className="btn btn-secondary" onClick={carregarPPLs}>
@@ -461,7 +488,7 @@ export function FrequenciaPage() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleSalvar}
-                disabled={salvando || pendentesCount === 0}
+                disabled={salvando || pendentesCount === 0 || dataFutura}
               >
                 {salvando ? (
                   <>
