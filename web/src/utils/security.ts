@@ -23,3 +23,13 @@ export function sanitizarTextoSeguro(textoRaw: string): string {
     .replace(/[\u0000-\u001F\u007F]/g, "")
     .trim();
 }
+
+export function validarSenhaForte(senha: string): string | null {
+  if (!senha || senha.length < 8 || senha.length > 128) {
+    return "A senha deve ter entre 8 e 128 caracteres.";
+  }
+  if (!/[a-zA-Z]/.test(senha) || !/[0-9]/.test(senha)) {
+    return "A senha deve conter pelo menos uma letra e um número.";
+  }
+  return null;
+}

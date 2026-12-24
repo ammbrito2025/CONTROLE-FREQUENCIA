@@ -101,6 +101,11 @@ export const api = {
       body: JSON.stringify(body),
     }),
   me: () => request<{ user: UsuarioSessao }>("/auth/me"),
+  trocarSenha: (body: { senhaAtual?: string; novaSenha: string }) =>
+    request<{ ok: boolean; token: string; user: UsuarioSessao }>("/auth/trocar-senha", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   statusSincronizacao: () => request<StatusSincronizacao>("/sincronizacao/status"),
   sincronizarSigep: (body: {

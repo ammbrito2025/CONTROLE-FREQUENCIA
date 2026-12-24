@@ -4,6 +4,7 @@ import {
   Building2,
   ClipboardCheck,
   FileBarChart2,
+  KeyRound,
   LogOut,
   RefreshCw,
   Server,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { api, getToken, setToken } from "./api";
 import { ModalSincroniaSigep } from "./components/ModalSincroniaSigep";
+import { ModalTrocarSenha } from "./components/ModalTrocarSenha";
 import { FrequenciaPage } from "./pages/FrequenciaPage";
 import { ImplantacoesPage } from "./pages/ImplantacoesPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -51,6 +53,7 @@ export default function App() {
 
   const [statusSync, setStatusSync] = useState<StatusSincronizacao | null>(null);
   const [mostrarModalSync, setMostrarModalSync] = useState(false);
+  const [mostrarTrocarSenha, setMostrarTrocarSenha] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
 
   async function verificarSincronia() {
@@ -73,7 +76,9 @@ export default function App() {
         if (status.existeUsuario && getToken()) {
           const me = await api.me();
           setUsuario(me.user);
-          await verificarSincronia();
+          if (!me.user.trocar_senha) {
+            await verificarSincronia();
+          }
         }
       } catch {
         setToken(null);
@@ -141,7 +146,9 @@ export default function App() {
           setAvisoInatividade(null);
           setExisteUsuario(true);
           setUsuario(u);
-          verificarSincronia();
+          if (!u.trocar_senha) {
+            verificarSincronia();
+          }
         }}
       />
     );
@@ -221,14 +228,24 @@ export default function App() {
           <div style={{ color: "#cbd5e1", fontSize: 12, marginBottom: 10 }}>
             Perfil: {usuario.perfil}
           </div>
-          <button
-            className="btn btn-secondary btn-sm"
-            style={{ width: "100%" }}
-            onClick={() => sair()}
-          >
-            <LogOut size={14} />
-            Sair
-          </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <button
+              className="btn btn-secondary btn-sm"
+              style={{ width: "100%" }}
+              onClick={() => setMostrarTrocarSenha(true)}
+            >
+              <KeyRound size={14} />
+              Alterar Senha
+            </button>
+            <button
+              className="btn btn-secondary btn-sm"
+              style={{ width: "100%" }}
+              onClick={() => sair()}
+            >
+              <LogOut size={14} />
+              Sair
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -264,7 +281,7 @@ export default function App() {
         </div>
       </main>
 
-      {mostrarModalSync && (
+      {mostrarModalSync && !usuario.trocar_senha && (
         <ModalSincroniaSigep
           status={statusSync}
           onConcluido={async () => {
@@ -276,6 +293,21 @@ export default function App() {
           onPulado={() => {
             setMostrarModalSync(false);
           }}
+        />
+      )}
+
+      {(usuario.trocar_senha || mostrarTrocarSenha) && (
+        <ModalTrocarSenha
+          obrigatoria={Boolean(usuario.trocar_senha)}
+          onConcluido={(u) => {
+            const eraObrigatoria = Boolean(usuario.trocar_senha);
+            setUsuario(u);
+            setMostrarTrocarSenha(false);
+            if (eraObrigatoria) {
+              verificarSincronia();
+            }
+          }}
+          onCancelar={() => setMostrarTrocarSenha(false)}
         />
       )}
     </div>

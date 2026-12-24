@@ -5,6 +5,7 @@ export interface UsuarioSessao {
   nome: string;
   login: string;
   perfil: PerfilUsuario;
+  trocar_senha?: boolean;
 }
 
 export interface Setor {
@@ -29,6 +30,7 @@ export interface UsuarioItem {
   login: string;
   perfil: PerfilUsuario;
   ativo: boolean;
+  trocar_senha?: boolean;
   criado_em?: string;
 }
 

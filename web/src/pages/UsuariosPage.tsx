@@ -3,6 +3,7 @@ import { KeyRound, Loader2, Pencil, UserPlus } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import type { PerfilUsuario, UsuarioItem, UsuarioSessao } from "../types";
+import { validarSenhaForte } from "../utils/security";
 
 interface Props {
   usuarioLogado: UsuarioSessao;
@@ -68,6 +69,13 @@ export function UsuariosPage({ usuarioLogado }: Props) {
     if (salvando) return;
     setErro("");
     setSucesso("");
+    if (!editId) {
+      const erroSenha = validarSenhaForte(senha);
+      if (erroSenha) {
+        setErro(erroSenha);
+        return;
+      }
+    }
     setSalvando(true);
     try {
       if (editId) {
@@ -103,6 +111,11 @@ export function UsuariosPage({ usuarioLogado }: Props) {
     if (!resetUsuario || salvandoSenha) return;
     setErro("");
     setSucesso("");
+    const erroSenha = validarSenhaForte(novaSenha);
+    if (erroSenha) {
+      setErro(erroSenha);
+      return;
+    }
     setSalvandoSenha(true);
     try {
       await api.redefinirSenhaUsuario(resetUsuario.id, novaSenha);
@@ -173,6 +186,15 @@ export function UsuariosPage({ usuarioLogado }: Props) {
                       <span className={`badge ${u.ativo ? "badge-green" : "badge-red"}`}>
                         {u.ativo ? "Ativo" : "Inativo"}
                       </span>
+                      {u.trocar_senha && (
+                        <span
+                          className="badge badge-amber"
+                          style={{ marginLeft: 6 }}
+                          title="Usuário precisará criar senha própria ao entrar"
+                        >
+                          1º Acesso
+                        </span>
+                      )}
                     </td>
                     <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
@@ -240,11 +262,12 @@ export function UsuariosPage({ usuarioLogado }: Props) {
 
             {!editId && (
               <div className="field">
-                <label>Senha inicial</label>
+                <label>Senha inicial (mín. 8 caracteres, letras e números)</label>
                 <input
                   type="password"
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
+                  maxLength={128}
                   required
                 />
               </div>
@@ -298,11 +321,12 @@ export function UsuariosPage({ usuarioLogado }: Props) {
           </p>
           <form onSubmit={handleResetSenha}>
             <div className="field">
-              <label>Nova senha</label>
+              <label>Nova senha temporária (mín. 8 caracteres, letras e números)</label>
               <input
                 type="password"
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
+                maxLength={128}
                 autoFocus
                 required
               />
