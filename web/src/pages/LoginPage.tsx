@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, Lock, ShieldCheck, User } from "lucide-react";
 import { api, setToken } from "../api";
 import type { UsuarioSessao } from "../types";
+import { sanitizarTextoSeguro, validarLoginSeguro } from "../utils/security";
 
 interface Props {
   existeUsuario: boolean;
@@ -19,17 +20,37 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
+
+    const checkLogin = validarLoginSeguro(login);
+    if (!checkLogin.valido) {
+      setErro(checkLogin.erro ?? "Login inválido.");
+      return;
+    }
+
+    if (!senha || senha.length > 128) {
+      setErro("Senha inválida.");
+      return;
+    }
+
     setCarregando(true);
     try {
       if (!existeUsuario) {
+        const nomeLimpo = sanitizarTextoSeguro(nome);
+        if (nomeLimpo.length < 3) {
+          throw new Error("Informe um nome válido (mínimo 3 caracteres).");
+        }
         if (senha !== confirmarSenha) {
           throw new Error("As senhas não conferem.");
         }
-        const res = await api.primeiroAcesso({ nome, login, senha });
+        const res = await api.primeiroAcesso({
+          nome: nomeLimpo,
+          login: checkLogin.limpo,
+          senha,
+        });
         setToken(res.token);
         onSuccess(res.user);
       } else {
-        const res = await api.login({ login, senha });
+        const res = await api.login({ login: checkLogin.limpo, senha });
         setToken(res.token);
         onSuccess(res.user);
       }
@@ -123,6 +144,8 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
                   placeholder="Digite seu login"
+                  maxLength={50}
+                  autoComplete="username"
                   autoFocus
                   required
                 />
@@ -138,6 +161,8 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="Digite sua senha"
+                  maxLength={128}
+                  autoComplete={existeUsuario ? "current-password" : "new-password"}
                   required
                 />
               </div>
