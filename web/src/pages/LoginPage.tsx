@@ -42,13 +42,6 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
 
   return (
     <div className="login-wrapper">
-      <header className="pp-gov-bar">
-        <div>
-          <strong>GOVERNO DO ESTADO DO PARANÁ</strong> · Secretaria da Segurança Pública
-        </div>
-        <div>Polícia Penal do Paraná — DEPPEN</div>
-      </header>
-
       <main className="login-main">
         <div className="login-shell">
           <section className="login-brand-panel">
@@ -188,11 +181,6 @@ export function LoginPage({ existeUsuario, onSuccess }: Props) {
           </section>
         </div>
       </main>
-
-      <footer className="login-footer">
-        Polícia Penal do Paraná · Sistema de Controle de Frequência · Acesso restrito a servidores
-        autorizados
-      </footer>
     </div>
   );
 }
