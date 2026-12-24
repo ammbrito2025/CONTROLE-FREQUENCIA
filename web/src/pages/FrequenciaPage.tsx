@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Lock, Pencil } from "lucide-react";
+import { Loader2, Lock, Pencil, Users } from "lucide-react";
 import { api } from "../api";
 import type { FrequenciaPPLRow, Setor, StatusFrequencia } from "../types";
 import { formatDateBR, todayISO } from "../utils/date";
@@ -28,6 +28,22 @@ export function FrequenciaPage() {
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
+  const [resumoHome, setResumoHome] = useState<{
+    totalAtivos: number;
+    totalImplantados: number;
+  } | null>(null);
+
+  useEffect(() => {
+    Promise.all([api.listarPPLs("", true), api.listarImplantacoesAtivas()])
+      .then(([pplsAtivos, implantados]) => {
+        setResumoHome({
+          totalAtivos: pplsAtivos.length,
+          totalImplantados: implantados.length,
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     api
@@ -154,10 +170,111 @@ export function FrequenciaPage() {
   const registradosCount = linhas.filter((l) => l.ja_registrado).length;
   const pplSelecionado = linhas.find((l) => l.ppl_id === selecionadoPplId) ?? null;
 
+  const totalAtivos = resumoHome?.totalAtivos ?? 0;
+  const totalImplantados = resumoHome?.totalImplantados ?? 0;
+  const totalDisponiveis = Math.max(0, totalAtivos - totalImplantados);
+  const pctImplantados = totalAtivos > 0 ? (totalImplantados * 100) / totalAtivos : 0;
+  const raio = 52;
+  const circunferencia = 2 * Math.PI * raio;
+  const dashImplantados = (pctImplantados / 100) * circunferencia;
+
   return (
     <div>
       {erro && <div className="alert alert-error">{erro}</div>}
       {sucesso && <div className="alert alert-success">{sucesso}</div>}
+
+      {resumoHome && (
+        <div className="card">
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              marginBottom: 14,
+            }}
+          >
+            <Users size={18} color="var(--navy-800)" />
+            <h3 className="card-title" style={{ margin: 0 }}>
+              Visão Geral — PPLs Implantados vs. Total Ativo
+            </h3>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 28,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ position: "relative", width: 136, height: 136, flexShrink: 0 }}>
+              <svg width="136" height="136" viewBox="0 0 136 136">
+                <circle
+                  cx="68"
+                  cy="68"
+                  r={raio}
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="16"
+                />
+                <circle
+                  cx="68"
+                  cy="68"
+                  r={raio}
+                  fill="none"
+                  stroke="#16a34a"
+                  strokeWidth="16"
+                  strokeDasharray={`${dashImplantados} ${circunferencia}`}
+                  strokeLinecap={pctImplantados > 0 ? "round" : "butt"}
+                  transform="rotate(-90 68 68)"
+                />
+              </svg>
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <strong style={{ fontSize: 20, color: "var(--navy-900)" }}>
+                  {pctImplantados.toFixed(1).replace(".", ",")}%
+                </strong>
+                <span style={{ fontSize: 11, color: "var(--muted)" }}>Implantados</span>
+              </div>
+            </div>
+
+            <div className="grid-4" style={{ flex: 1, minWidth: 240 }}>
+              <div className="stat-card">
+                <div className="stat-label">Total PPLs Ativos</div>
+                <div className="stat-value">{totalAtivos}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label" style={{ color: "#15803d" }}>
+                  Implantados
+                </div>
+                <div className="stat-value" style={{ color: "#15803d" }}>
+                  {totalImplantados}
+                </div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+                  {pctImplantados.toFixed(1).replace(".", ",")}% do total ativo
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Não Implantados</div>
+                <div className="stat-value" style={{ color: "#475569" }}>
+                  {totalDisponiveis}
+                </div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+                  {(100 - pctImplantados).toFixed(1).replace(".", ",")}% disponíveis
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h3 className="card-title">Lançamento de Frequência Diária</h3>
