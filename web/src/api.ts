@@ -1,4 +1,5 @@
 import type {
+  AnaliseLayoutSigep,
   FolhaDiariaRow,
   FrequenciaPPLRow,
   ImplantacaoAtiva,
@@ -103,10 +104,16 @@ export const api = {
   sincronizarSigep: (body: {
     arquivoNome: string;
     ppls: { prontuario: string; nome: string; alojamento: string | null }[];
+    analise?: AnaliseLayoutSigep;
   }) =>
     request<ResultadoSincronizacao>("/sincronizacao/sigep", {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+  registrarAnaliseSigep: (analise: AnaliseLayoutSigep) =>
+    request<{ ok: boolean }>("/sincronizacao/analise", {
+      method: "POST",
+      body: JSON.stringify({ analise }),
     }),
   pularSincronizacao: () =>
     request<{ ok: boolean }>("/sincronizacao/pular", { method: "POST" }),

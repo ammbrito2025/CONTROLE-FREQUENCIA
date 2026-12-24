@@ -8,7 +8,11 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { api } from "../api";
-import type { ResultadoSincronizacao, StatusSincronizacao } from "../types";
+import type {
+  AnaliseLayoutSigep,
+  ResultadoSincronizacao,
+  StatusSincronizacao,
+} from "../types";
 import { formatDateBR } from "../utils/date";
 import { parseSigepPdfFile, type SigepPPLItem } from "../utils/sigepParser";
 
@@ -22,6 +26,7 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [arquivoNome, setArquivoNome] = useState("");
   const [pplsLidos, setPplsLidos] = useState<SigepPPLItem[]>([]);
+  const [analiseAtual, setAnaliseAtual] = useState<AnaliseLayoutSigep | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [lendoPdf, setLendoPdf] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
@@ -34,29 +39,63 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
     setErro("");
     setResultado(null);
     setPplsLidos([]);
+    setAnaliseAtual(null);
     setArquivoNome("");
 
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setErro("Selecione o arquivo PDF do Relatório de Contagem emitido no SIGEP.");
+      const msg = "Arquivo recusado: envie apenas o PDF do Relatório de Contagem emitido no SIGEP.";
+      setErro(msg);
+      api
+        .registrarAnaliseSigep({
+          arquivoNome: file.name,
+          valido: false,
+          motivoRejeicao: msg,
+          totalExtraido: 0,
+          totalCalculadoPdf: null,
+          temDivergencias: true,
+          divergencias: ["Extensão diferente de .pdf"],
+          detalhes: { tipoArquivo: file.type, tamanhoBytes: file.size },
+        })
+        .catch(() => {});
       return;
     }
 
     setLendoPdf(true);
     try {
-      const lista = await parseSigepPdfFile(file);
-      if (lista.length === 0) {
-        setErro(
-          "Não foi possível identificar registros de PPLs neste PDF. Verifique se é o Relatório de Contagem do SIGEP."
-        );
+      const { ppls, analise } = await parseSigepPdfFile(file);
+      console.log("[SIGEP ANALISE]", analise);
+
+      if (!analise.valido || ppls.length === 0) {
+        const msg =
+          analise.motivoRejeicao ||
+          "Arquivo recusado: não corresponde ao modelo do Relatório de Contagem do SIGEP.";
+        setErro(msg);
+        api.registrarAnaliseSigep(analise).catch(() => {});
         return;
       }
+
       setArquivoNome(file.name);
-      setPplsLidos(lista);
+      setPplsLidos(ppls);
+      setAnaliseAtual(analise);
     } catch (err) {
-      setErro(
-        err instanceof Error ? err.message : "Erro ao ler o arquivo PDF do SIGEP."
-      );
+      const msg =
+        err instanceof Error
+          ? `Arquivo recusado: falha ao ler PDF (${err.message}).`
+          : "Arquivo recusado: erro ao ler o arquivo PDF do SIGEP.";
+      setErro(msg);
+      api
+        .registrarAnaliseSigep({
+          arquivoNome: file.name,
+          valido: false,
+          motivoRejeicao: msg,
+          totalExtraido: 0,
+          totalCalculadoPdf: null,
+          temDivergencias: true,
+          divergencias: [msg],
+          detalhes: {},
+        })
+        .catch(() => {});
     } finally {
       setLendoPdf(false);
     }
@@ -81,6 +120,7 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
       const res = await api.sincronizarSigep({
         arquivoNome,
         ppls: pplsLidos,
+        analise: analiseAtual ?? undefined,
       });
       setResultado(res);
     } catch (err) {

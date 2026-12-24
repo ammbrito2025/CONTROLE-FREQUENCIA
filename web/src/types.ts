@@ -115,3 +115,14 @@ export interface ResultadoSincronizacao {
   atualizados: number;
   inativados: number;
 }
+
+export interface AnaliseLayoutSigep {
+  arquivoNome: string;
+  valido: boolean;
+  motivoRejeicao: string | null;
+  totalExtraido: number;
+  totalCalculadoPdf: number | null;
+  temDivergencias: boolean;
+  divergencias: string[];
+  detalhes: Record<string, unknown>;
+}
