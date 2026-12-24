@@ -35,6 +35,10 @@ body {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar-brand {
@@ -60,6 +64,8 @@ body {
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .nav-item {
@@ -608,6 +614,9 @@ tr:hover td {
   }
   .sidebar {
     width: 100%;
+    position: static;
+    height: auto;
+    overflow: visible;
   }
 }
 
