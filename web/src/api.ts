@@ -6,6 +6,7 @@ import type {
   PerfilUsuario,
   PPL,
   PPLDisponivel,
+  RecursosSistemaResponse,
   RelatorioIndividualRow,
   RelatorioMensalRow,
   ResultadoSincronizacao,
@@ -117,6 +118,7 @@ export const api = {
     }),
   pularSincronizacao: () =>
     request<{ ok: boolean }>("/sincronizacao/pular", { method: "POST" }),
+  obterRecursosSistema: () => request<RecursosSistemaResponse>("/sistema/recursos"),
 
   listarSetores: (somenteAtivos = false) =>
     request<Setor[]>(`/setores?somenteAtivos=${somenteAtivos}`),

@@ -6,6 +6,7 @@ import {
   FileBarChart2,
   LogOut,
   RefreshCw,
+  Server,
   Shield,
   Users,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { FrequenciaPage } from "./pages/FrequenciaPage";
 import { ImplantacoesPage } from "./pages/ImplantacoesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PPLsPage } from "./pages/PPLsPage";
+import { RecursosSistemaPage } from "./pages/RecursosSistemaPage";
 import { RelatoriosPage } from "./pages/RelatoriosPage";
 import { SetoresPage } from "./pages/SetoresPage";
 import { UsuariosPage } from "./pages/UsuariosPage";
@@ -27,7 +29,8 @@ type PageKey =
   | "ppls"
   | "setores"
   | "relatorios"
-  | "usuarios";
+  | "usuarios"
+  | "recursos";
 
 const PAGE_TITLES: Record<PageKey, string> = {
   frequencia: "Registrar Frequência",
@@ -36,6 +39,7 @@ const PAGE_TITLES: Record<PageKey, string> = {
   setores: "Empresas / Canteiros",
   relatorios: "Relatórios",
   usuarios: "Gerenciar Usuários",
+  recursos: "Gerenciamento dos Recursos do Sistema",
 };
 
 export default function App() {
@@ -160,13 +164,22 @@ export default function App() {
           </button>
 
           {usuario.perfil === "Administrador" && (
-            <button
-              className={`nav-item ${pagina === "usuarios" ? "active" : ""}`}
-              onClick={() => setPagina("usuarios")}
-            >
-              <Shield size={18} />
-              Gerenciar Usuários
-            </button>
+            <>
+              <button
+                className={`nav-item ${pagina === "usuarios" ? "active" : ""}`}
+                onClick={() => setPagina("usuarios")}
+              >
+                <Shield size={18} />
+                Gerenciar Usuários
+              </button>
+              <button
+                className={`nav-item ${pagina === "recursos" ? "active" : ""}`}
+                onClick={() => setPagina("recursos")}
+              >
+                <Server size={18} />
+                Recursos do Sistema
+              </button>
+            </>
           )}
         </nav>
 
@@ -211,6 +224,9 @@ export default function App() {
           {pagina === "relatorios" && <RelatoriosPage />}
           {pagina === "usuarios" && usuario.perfil === "Administrador" && (
             <UsuariosPage usuarioLogado={usuario} />
+          )}
+          {pagina === "recursos" && usuario.perfil === "Administrador" && (
+            <RecursosSistemaPage />
           )}
         </div>
       </main>

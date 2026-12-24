@@ -126,3 +126,61 @@ export interface AnaliseLayoutSigep {
   divergencias: string[];
   detalhes: Record<string, unknown>;
 }
+
+export interface TabelaUsoMetric {
+  tabela: string;
+  linhas_estimadas: number;
+  tamanho_dados_bytes: number;
+  tamanho_indices_bytes: number;
+  tamanho_total_bytes: number;
+  tamanho_total_pretty: string;
+  leituras_seq: number;
+  leituras_idx: number;
+  insercoes: number;
+  atualizacoes: number;
+  exclusoes: number;
+}
+
+export interface RecursosSistemaResponse {
+  banco: {
+    database_size_bytes: number;
+    database_size_pretty: string;
+    limite_plano_bytes: number;
+    postgres_version: string;
+    conexoes_ativas: number;
+    top_tabelas: TabelaUsoMetric[];
+  };
+  resumo: {
+    ppls_ativos: number;
+    ppls_inativos: number;
+    setores_ativos: number;
+    implantacoes_ativas: number;
+    frequencias_total: number;
+    usuarios_ativos: number;
+  };
+  acessos: {
+    auditoria_total: number;
+    eventos_24h: number;
+    ultimos_eventos: {
+      id: number;
+      tabela: string;
+      acao: string;
+      data_hora: string;
+      usuario_nome: string;
+      usuario_login: string;
+    }[];
+  };
+  sigep_analises: {
+    total_divergencias: number;
+    ultimas: {
+      id: number;
+      arquivo_nome: string | null;
+      valido: boolean;
+      motivo_rejeicao: string | null;
+      total_extraido: number;
+      tem_divergencias: boolean;
+      divergencias: string[];
+      criado_em: string;
+    }[];
+  };
+}
