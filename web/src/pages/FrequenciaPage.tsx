@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Lock, Pencil, Users } from "lucide-react";
 import { api } from "../api";
 import type { FrequenciaPPLRow, Setor, StatusFrequencia } from "../types";
-import { formatDateBR, todayISO } from "../utils/date";
+import { formatDateBR, isWeekendISO, todayISO } from "../utils/date";
 
 const STATUS_OPCOES: StatusFrequencia[] = [
   "Presente",
@@ -16,6 +16,8 @@ export function FrequenciaPage() {
   const [setorId, setSetorId] = useState<number>(0);
   const [dataRef, setDataRef] = useState<string>(todayISO());
   const [linhas, setLinhas] = useState<FrequenciaPPLRow[]>([]);
+
+  const statusPadrao: StatusFrequencia = isWeekendISO(dataRef) ? "DSR" : "Presente";
 
   const [selecionadoPplId, setSelecionadoPplId] = useState<number | null>(null);
   const [modalEditarAberto, setModalEditarAberto] = useState(false);
@@ -65,7 +67,7 @@ export function FrequenciaPage() {
       setLinhas(
         data.map((r) => ({
           ...r,
-          status: r.status ?? "Presente",
+          status: r.status ?? statusPadrao,
         }))
       );
       setSelecionadoPplId(null);
@@ -111,7 +113,7 @@ export function FrequenciaPage() {
         registros: pendentes.map((l) => ({
           pplId: l.ppl_id,
           implantacaoId: l.implantacao_id,
-          status: l.status ?? "Presente",
+          status: l.status ?? statusPadrao,
           observacao: l.observacao ?? "",
         })),
       });
@@ -136,7 +138,7 @@ export function FrequenciaPage() {
       setErro("Este PPL ainda não possui frequência salva. Altere diretamente na tabela e clique em Salvar Frequências.");
       return;
     }
-    setEditStatus(alvo.status ?? "Presente");
+    setEditStatus(alvo.status ?? statusPadrao);
     setEditObs(alvo.observacao ?? "");
     setConfirmouAlteracao(false);
     setModalEditarAberto(true);
@@ -384,7 +386,7 @@ export function FrequenciaPage() {
                         <td>{l.nome}</td>
                         <td>
                           <select
-                            value={l.status ?? "Presente"}
+                            value={l.status ?? statusPadrao}
                             disabled={l.ja_registrado}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>

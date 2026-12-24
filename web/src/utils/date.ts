@@ -29,3 +29,14 @@ export function formatMesExtenso(mesYYYYMM: string): string {
   ];
   return `${meses[m - 1] ?? m}/${y}`;
 }
+
+export function isWeekendISO(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return false;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return day === 0 || day === 6;
+}
