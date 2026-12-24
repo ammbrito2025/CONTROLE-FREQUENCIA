@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { KeyRound, Loader2, Pencil, UserPlus } from "lucide-react";
 import { api } from "../api";
+import { Modal } from "../components/Modal";
 import type { PerfilUsuario, UsuarioItem, UsuarioSessao } from "../types";
 
 interface Props {
@@ -8,24 +10,32 @@ interface Props {
 
 export function UsuariosPage({ usuarioLogado }: Props) {
   const [usuarios, setUsuarios] = useState<UsuarioItem[]>([]);
+  const [carregando, setCarregando] = useState(false);
+
+  const [modalFormAberto, setModalFormAberto] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [nome, setNome] = useState("");
   const [login, setLogin] = useState("");
   const [senha, setSenha] = useState("");
   const [perfil, setPerfil] = useState<PerfilUsuario>("Servidor");
+  const [salvando, setSalvando] = useState(false);
 
-  const [resetId, setResetId] = useState<number | null>(null);
+  const [resetUsuario, setResetUsuario] = useState<UsuarioItem | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
+  const [salvandoSenha, setSalvandoSenha] = useState(false);
 
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
 
   async function carregar() {
+    setCarregando(true);
     try {
       const lista = await api.listarUsuarios();
       setUsuarios(lista);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar usuários.");
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -33,18 +43,32 @@ export function UsuariosPage({ usuarioLogado }: Props) {
     carregar();
   }, []);
 
-  function limpar() {
+  function abrirNovo() {
+    setErro("");
     setEditId(null);
     setNome("");
     setLogin("");
     setSenha("");
     setPerfil("Servidor");
+    setModalFormAberto(true);
+  }
+
+  function abrirEditar(u: UsuarioItem) {
+    setErro("");
+    setEditId(u.id);
+    setNome(u.nome);
+    setLogin(u.login);
+    setSenha("");
+    setPerfil(u.perfil);
+    setModalFormAberto(true);
   }
 
   async function handleSalvar(e: React.FormEvent) {
     e.preventDefault();
+    if (salvando) return;
     setErro("");
     setSucesso("");
+    setSalvando(true);
     try {
       if (editId) {
         await api.atualizarUsuario(editId, { nome, login, perfil });
@@ -53,10 +77,12 @@ export function UsuariosPage({ usuarioLogado }: Props) {
         await api.cadastrarUsuario({ nome, login, senha, perfil });
         setSucesso("Usuário cadastrado com sucesso.");
       }
-      limpar();
+      setModalFormAberto(false);
       await carregar();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao salvar usuário.");
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -74,16 +100,19 @@ export function UsuariosPage({ usuarioLogado }: Props) {
 
   async function handleResetSenha(e: React.FormEvent) {
     e.preventDefault();
-    if (!resetId) return;
+    if (!resetUsuario || salvandoSenha) return;
     setErro("");
     setSucesso("");
+    setSalvandoSenha(true);
     try {
-      await api.redefinirSenhaUsuario(resetId, novaSenha);
-      setSucesso("Senha redefinida com sucesso.");
-      setResetId(null);
+      await api.redefinirSenhaUsuario(resetUsuario.id, novaSenha);
+      setSucesso(`Senha de "${resetUsuario.nome}" redefinida com sucesso.`);
+      setResetUsuario(null);
       setNovaSenha("");
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao redefinir senha.");
+    } finally {
+      setSalvandoSenha(false);
     }
   }
 
@@ -93,146 +122,218 @@ export function UsuariosPage({ usuarioLogado }: Props) {
       {sucesso && <div className="alert alert-success">{sucesso}</div>}
 
       <div className="card">
-        <h3 className="card-title">{editId ? "Editar Usuário" : "Cadastrar Usuário"}</h3>
-        <form onSubmit={handleSalvar} className="form-row">
-          <div className="field">
-            <label>Nome</label>
-            <input value={nome} onChange={(e) => setNome(e.target.value)} required />
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: 16,
+          }}
+        >
+          <h3 className="card-title" style={{ margin: 0 }}>
+            Usuários do Sistema ({usuarios.length})
+          </h3>
+          <button type="button" className="btn btn-primary" onClick={abrirNovo}>
+            <UserPlus size={16} />
+            Novo Usuário
+          </button>
+        </div>
+
+        {carregando ? (
+          <p>Carregando...</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Login</th>
+                  <th>Perfil</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usuarios.map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.nome}</td>
+                    <td>{u.login}</td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          u.perfil === "Administrador" ? "badge-blue" : "badge-amber"
+                        }`}
+                      >
+                        {u.perfil}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`badge ${u.ativo ? "badge-green" : "badge-red"}`}>
+                        {u.ativo ? "Ativo" : "Inativo"}
+                      </span>
+                    </td>
+                    <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => abrirEditar(u)}
+                      >
+                        <Pencil size={13} />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setErro("");
+                          setResetUsuario(u);
+                          setNovaSenha("");
+                        }}
+                      >
+                        <KeyRound size={13} />
+                        Redefinir Senha
+                      </button>
+                      {u.id !== usuarioLogado.id && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${u.ativo ? "btn-danger" : "btn-success"}`}
+                          onClick={() => handleStatus(u)}
+                        >
+                          {u.ativo ? "Inativar" : "Ativar"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="field">
-            <label>Login</label>
-            <input value={login} onChange={(e) => setLogin(e.target.value)} required />
-          </div>
-          {!editId && (
+        )}
+      </div>
+
+      {modalFormAberto && (
+        <Modal
+          title={editId ? "Editar Usuário" : "Novo Usuário"}
+          onClose={() => !salvando && setModalFormAberto(false)}
+          maxWidth={480}
+        >
+          <form
+            onSubmit={handleSalvar}
+            style={{ display: "flex", flexDirection: "column", gap: 12 }}
+          >
             <div className="field">
-              <label>Senha inicial</label>
+              <label>Nome completo</label>
               <input
-                type="password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                autoFocus
                 required
               />
             </div>
-          )}
-          <div className="field" style={{ maxWidth: 180 }}>
-            <label>Perfil</label>
-            <select
-              value={perfil}
-              onChange={(e) => setPerfil(e.target.value as PerfilUsuario)}
-            >
-              <option value="Servidor">Servidor</option>
-              <option value="Administrador">Administrador</option>
-            </select>
-          </div>
-          <button type="submit" className="btn btn-primary">
-            {editId ? "Salvar" : "Cadastrar"}
-          </button>
-          {editId && (
-            <button type="button" className="btn btn-secondary" onClick={limpar}>
-              Cancelar
-            </button>
-          )}
-        </form>
-      </div>
 
-      {resetId && (
-        <div className="card">
-          <h3 className="card-title">Redefinir Senha (Usuário #{resetId})</h3>
-          <form onSubmit={handleResetSenha} className="form-row">
+            <div className="field">
+              <label>Login</label>
+              <input value={login} onChange={(e) => setLogin(e.target.value)} required />
+            </div>
+
+            {!editId && (
+              <div className="field">
+                <label>Senha inicial</label>
+                <input
+                  type="password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            <div className="field">
+              <label>Perfil</label>
+              <select
+                value={perfil}
+                onChange={(e) => setPerfil(e.target.value as PerfilUsuario)}
+              >
+                <option value="Servidor">Servidor</option>
+                <option value="Administrador">Administrador</option>
+              </select>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setModalFormAberto(false)}
+                disabled={salvando}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={salvando}>
+                {salvando ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Salvando...
+                  </>
+                ) : editId ? (
+                  "Salvar Alterações"
+                ) : (
+                  "Cadastrar Usuário"
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {resetUsuario && (
+        <Modal
+          title="Redefinir Senha"
+          onClose={() => !salvandoSenha && setResetUsuario(null)}
+          maxWidth={440}
+        >
+          <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 0 }}>
+            Usuário: <strong>{resetUsuario.nome}</strong> ({resetUsuario.login})
+          </p>
+          <form onSubmit={handleResetSenha}>
             <div className="field">
               <label>Nova senha</label>
               <input
                 type="password"
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
+                autoFocus
                 required
               />
             </div>
-            <button type="submit" className="btn btn-primary">
-              Confirmar Nova Senha
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                setResetId(null);
-                setNovaSenha("");
-              }}
-            >
-              Cancelar
-            </button>
-          </form>
-        </div>
-      )}
 
-      <div className="card">
-        <h3 className="card-title">Usuários do Sistema</h3>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th>Login</th>
-                <th>Perfil</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {usuarios.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.nome}</td>
-                  <td>{u.login}</td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        u.perfil === "Administrador" ? "badge-blue" : "badge-amber"
-                      }`}
-                    >
-                      {u.perfil}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge ${u.ativo ? "badge-green" : "badge-red"}`}>
-                      {u.ativo ? "Ativo" : "Inativo"}
-                    </span>
-                  </td>
-                  <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setEditId(u.id);
-                        setNome(u.nome);
-                        setLogin(u.login);
-                        setPerfil(u.perfil);
-                      }}
-                    >
-                      Editar
-                    </button>
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setResetId(u.id);
-                        setNovaSenha("");
-                      }}
-                    >
-                      Redefinir Senha
-                    </button>
-                    {u.id !== usuarioLogado.id && (
-                      <button
-                        className={`btn btn-sm ${u.ativo ? "btn-danger" : "btn-success"}`}
-                        onClick={() => handleStatus(u)}
-                      >
-                        {u.ativo ? "Inativar" : "Ativar"}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setResetUsuario(null);
+                  setNovaSenha("");
+                }}
+                disabled={salvandoSenha}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={salvandoSenha}>
+                {salvandoSenha ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  "Confirmar Nova Senha"
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

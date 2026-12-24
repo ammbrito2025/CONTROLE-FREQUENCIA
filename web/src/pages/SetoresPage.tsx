@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
+import { Building2, Loader2, Pencil } from "lucide-react";
 import { api } from "../api";
+import { Modal } from "../components/Modal";
 import type { Setor } from "../types";
 
 export function SetoresPage() {
   const [setores, setSetores] = useState<Setor[]>([]);
+  const [modalAberto, setModalAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [editId, setEditId] = useState<number | null>(null);
+  const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -26,10 +30,26 @@ export function SetoresPage() {
     carregar();
   }, []);
 
+  function abrirNovo() {
+    setErro("");
+    setEditId(null);
+    setNome("");
+    setModalAberto(true);
+  }
+
+  function abrirEditar(s: Setor) {
+    setErro("");
+    setEditId(s.id);
+    setNome(s.nome);
+    setModalAberto(true);
+  }
+
   async function handleSalvar(e: React.FormEvent) {
     e.preventDefault();
+    if (salvando) return;
     setErro("");
     setSucesso("");
+    setSalvando(true);
     try {
       if (editId) {
         await api.editarSetor(editId, nome);
@@ -38,11 +58,12 @@ export function SetoresPage() {
         await api.adicionarSetor(nome);
         setSucesso("Empresa/canteiro cadastrado com sucesso.");
       }
-      setNome("");
-      setEditId(null);
+      setModalAberto(false);
       await carregar();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao salvar.");
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -66,39 +87,25 @@ export function SetoresPage() {
       {sucesso && <div className="alert alert-success">{sucesso}</div>}
 
       <div className="card">
-        <h3 className="card-title">
-          {editId ? "Editar Empresa / Canteiro" : "Nova Empresa / Canteiro"}
-        </h3>
-        <form onSubmit={handleSalvar} className="form-row">
-          <div className="field">
-            <label>Nome da Empresa / Canteiro</label>
-            <input
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex.: Haiar Transportes"
-              required
-            />
-          </div>
-          <button type="submit" className="btn btn-primary">
-            {editId ? "Salvar Alteração" : "Cadastrar"}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: 16,
+          }}
+        >
+          <h3 className="card-title" style={{ margin: 0 }}>
+            Empresas / Canteiros Cadastrados ({setores.length})
+          </h3>
+          <button type="button" className="btn btn-primary" onClick={abrirNovo}>
+            <Building2 size={16} />
+            Nova Empresa / Canteiro
           </button>
-          {editId && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                setEditId(null);
-                setNome("");
-              }}
-            >
-              Cancelar
-            </button>
-          )}
-        </form>
-      </div>
+        </div>
 
-      <div className="card">
-        <h3 className="card-title">Empresas / Canteiros Cadastrados ({setores.length})</h3>
         {carregando ? (
           <p>Carregando...</p>
         ) : (
@@ -124,15 +131,15 @@ export function SetoresPage() {
                     </td>
                     <td style={{ display: "flex", gap: 8 }}>
                       <button
+                        type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setEditId(s.id);
-                          setNome(s.nome);
-                        }}
+                        onClick={() => abrirEditar(s)}
                       >
+                        <Pencil size={13} />
                         Editar
                       </button>
                       <button
+                        type="button"
                         className={`btn btn-sm ${s.ativo ? "btn-danger" : "btn-success"}`}
                         onClick={() => handleStatus(s)}
                       >
@@ -146,6 +153,50 @@ export function SetoresPage() {
           </div>
         )}
       </div>
+
+      {modalAberto && (
+        <Modal
+          title={editId ? "Editar Empresa / Canteiro" : "Nova Empresa / Canteiro"}
+          onClose={() => !salvando && setModalAberto(false)}
+          maxWidth={460}
+        >
+          <form onSubmit={handleSalvar}>
+            <div className="field">
+              <label>Nome da Empresa / Canteiro</label>
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="Ex.: Haiar Transportes"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setModalAberto(false)}
+                disabled={salvando}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={salvando}>
+                {salvando ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Salvando...
+                  </>
+                ) : editId ? (
+                  "Salvar Alteração"
+                ) : (
+                  "Cadastrar"
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
