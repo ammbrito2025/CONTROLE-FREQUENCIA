@@ -199,9 +199,16 @@ export function ImplantacoesPage() {
         }));
 
   const empresasOrigemDisponiveis = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
+  const contagemPorEmpresa = ativas.reduce<Record<string, number>>((acc, a) => {
+    acc[a.empresa] = (acc[a.empresa] ?? 0) + 1;
+    return acc;
+  }, {});
   const pplsEmpresaOrigem = empresaOrigem
     ? ativas.filter((a) => a.empresa === empresaOrigem)
     : ativas;
+  const destinosDisponiveis = empresaOrigem
+    ? setores.filter((s) => s.nome !== empresaOrigem)
+    : setores;
 
   return (
     <div>
@@ -445,14 +452,27 @@ export function ImplantacoesPage() {
                 <select
                   value={empresaOrigem}
                   onChange={(e) => {
-                    setEmpresaOrigem(e.target.value);
+                    const novaOrigem = e.target.value;
+                    setEmpresaOrigem(novaOrigem);
                     setSelecionadosTransf([]);
                     setErroTransf("");
+                    const possiveisDestinos = novaOrigem
+                      ? setores.filter((s) => s.nome !== novaOrigem)
+                      : setores;
+                    if (
+                      possiveisDestinos.length > 0 &&
+                      !possiveisDestinos.some((d) => d.id === novoSetorId)
+                    ) {
+                      setNovoSetorId(possiveisDestinos[0].id);
+                    }
                   }}
                 >
+                  <option value="">
+                    Todas as empresas com implantados ({ativas.length})
+                  </option>
                   {empresasOrigemDisponiveis.map((emp) => (
                     <option key={emp} value={emp}>
-                      {emp}
+                      {emp} ({contagemPorEmpresa[emp] ?? 0})
                     </option>
                   ))}
                 </select>
@@ -465,7 +485,7 @@ export function ImplantacoesPage() {
                   onChange={(e) => setNovoSetorId(Number(e.target.value))}
                   required
                 >
-                  {setores.map((s) => (
+                  {destinosDisponiveis.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.nome}
                     </option>
@@ -551,6 +571,7 @@ export function ImplantacoesPage() {
                         </th>
                         <th>Prontuário</th>
                         <th>Nome do PPL</th>
+                        <th>Empresa Origem</th>
                         <th>Desde</th>
                       </tr>
                     </thead>
@@ -566,6 +587,7 @@ export function ImplantacoesPage() {
                           </td>
                           <td>{a.prontuario}</td>
                           <td>{a.ppl_nome}</td>
+                          <td>{a.empresa}</td>
                           <td>{formatDateBR(a.data_inicio)}</td>
                         </tr>
                       ))}
