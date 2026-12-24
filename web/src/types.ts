@@ -184,3 +184,16 @@ export interface RecursosSistemaResponse {
     }[];
   };
 }
+
+export interface AuditoriaItem {
+  id: number;
+  usuario_id: number | null;
+  usuario_nome: string;
+  usuario_login: string;
+  tabela: string;
+  registro_id: number;
+  acao: string;
+  dados_anteriores: string | null;
+  dados_novos: string | null;
+  data_hora: string;
+}

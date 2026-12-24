@@ -1,5 +1,6 @@
 import type {
   AnaliseLayoutSigep,
+  AuditoriaItem,
   FolhaDiariaRow,
   FrequenciaPPLRow,
   ImplantacaoAtiva,
@@ -119,6 +120,24 @@ export const api = {
   pularSincronizacao: () =>
     request<{ ok: boolean }>("/sincronizacao/pular", { method: "POST" }),
   obterRecursosSistema: () => request<RecursosSistemaResponse>("/sistema/recursos"),
+  listarAuditoria: (params?: {
+    usuarioId?: number;
+    tabela?: string;
+    acao?: string;
+    dataInicial?: string;
+    dataFinal?: string;
+    limite?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.usuarioId) qs.set("usuarioId", String(params.usuarioId));
+    if (params?.tabela) qs.set("tabela", params.tabela);
+    if (params?.acao) qs.set("acao", params.acao);
+    if (params?.dataInicial) qs.set("dataInicial", params.dataInicial);
+    if (params?.dataFinal) qs.set("dataFinal", params.dataFinal);
+    if (params?.limite) qs.set("limite", String(params.limite));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<AuditoriaItem[]>(`/auditoria${suffix}`);
+  },
 
   listarSetores: (somenteAtivos = false) =>
     request<Setor[]>(`/setores?somenteAtivos=${somenteAtivos}`),
