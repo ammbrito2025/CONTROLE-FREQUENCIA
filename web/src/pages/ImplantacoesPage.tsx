@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowLeftRight, Loader2 } from "lucide-react";
 import { api } from "../api";
+import { Modal } from "../components/Modal";
 import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
 import { formatDateBR, todayISO } from "../utils/date";
 
-type Modo = "implantar" | "transferir" | "desimplantar";
+type Modo = "implantar" | "desimplantar";
 const MAX_PRONTUARIOS = 20;
 
 export function ImplantacoesPage() {
@@ -18,6 +19,16 @@ export function ImplantacoesPage() {
   const [dataRef, setDataRef] = useState<string>(todayISO());
   const [motivo, setMotivo] = useState("");
   const [filtroEmpresa, setFiltroEmpresa] = useState("");
+
+  // Modal de Transferência em Lote
+  const [modalTransfAberto, setModalTransfAberto] = useState(false);
+  const [empresaOrigem, setEmpresaOrigem] = useState("");
+  const [novoSetorId, setNovoSetorId] = useState<number>(0);
+  const [dataTransf, setDataTransf] = useState<string>(todayISO());
+  const [motivoTransf, setMotivoTransf] = useState("");
+  const [selecionadosTransf, setSelecionadosTransf] = useState<number[]>([]);
+  const [erroTransf, setErroTransf] = useState("");
+  const [processandoTransf, setProcessandoTransf] = useState(false);
 
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
@@ -36,6 +47,7 @@ export function ImplantacoesPage() {
       setDisponiveis(d);
       setSetores(s);
       if (s.length > 0 && setorId === 0) setSetorId(s[0].id);
+      if (s.length > 0 && novoSetorId === 0) setNovoSetorId(s[0].id);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar dados.");
     } finally {
@@ -88,14 +100,6 @@ export function ImplantacoesPage() {
           motivo,
         });
         setSucesso("PPL(s) implantado(s) com sucesso.");
-      } else if (modo === "transferir") {
-        await api.transferirLote({
-          pplIds: selecionados,
-          novoSetorId: setorId,
-          dataTransferencia: dataRef,
-          motivo,
-        });
-        setSucesso("PPL(s) transferido(s) com sucesso.");
       } else {
         await api.desimplantarLote({
           pplIds: selecionados,
@@ -111,6 +115,67 @@ export function ImplantacoesPage() {
       setErro(err instanceof Error ? err.message : "Erro na operação.");
     } finally {
       setProcessando(false);
+    }
+  }
+
+  function abrirModalTransferencia() {
+    setErro("");
+    setSucesso("");
+    setErroTransf("");
+    setSelecionadosTransf([]);
+    setMotivoTransf("");
+    setDataTransf(todayISO());
+    const empresasComAtivos = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
+    setEmpresaOrigem(empresasComAtivos[0] ?? "");
+    if (setores.length > 0) {
+      const destinoDiferente = setores.find((s) => s.nome !== empresasComAtivos[0]);
+      setNovoSetorId(destinoDiferente?.id ?? setores[0].id);
+    }
+    setModalTransfAberto(true);
+  }
+
+  function toggleSelecionadoTransf(pplId: number) {
+    setSelecionadosTransf((prev) => {
+      if (prev.includes(pplId)) {
+        return prev.filter((id) => id !== pplId);
+      }
+      if (prev.length >= MAX_PRONTUARIOS) {
+        setErroTransf(`O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`);
+        return prev;
+      }
+      setErroTransf("");
+      return [...prev, pplId];
+    });
+  }
+
+  async function handleConfirmarTransferencia(e: React.FormEvent) {
+    e.preventDefault();
+    if (processandoTransf) return;
+    if (selecionadosTransf.length === 0) {
+      setErroTransf("Selecione pelo menos um PPL.");
+      return;
+    }
+    if (selecionadosTransf.length > MAX_PRONTUARIOS) {
+      setErroTransf(`O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`);
+      return;
+    }
+    setErroTransf("");
+    setProcessandoTransf(true);
+    try {
+      await api.transferirLote({
+        pplIds: selecionadosTransf,
+        novoSetorId,
+        dataTransferencia: dataTransf,
+        motivo: motivoTransf,
+      });
+      setModalTransfAberto(false);
+      setSelecionadosTransf([]);
+      setSucesso("PPL(s) transferido(s) com sucesso.");
+      await carregar();
+    } catch (err) {
+      setErroTransf(err instanceof Error ? err.message : "Erro ao transferir PPLs.");
+    } finally {
+      setProcessandoTransf(false);
     }
   }
 
@@ -133,46 +198,66 @@ export function ImplantacoesPage() {
           info: `${a.empresa} (desde ${formatDateBR(a.data_inicio)})`,
         }));
 
+  const empresasOrigemDisponiveis = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
+  const pplsEmpresaOrigem = empresaOrigem
+    ? ativas.filter((a) => a.empresa === empresaOrigem)
+    : ativas;
+
   return (
     <div>
       {erro && <div className="alert alert-error">{erro}</div>}
       {sucesso && <div className="alert alert-success">{sucesso}</div>}
 
-      <div className="tabs">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 10,
+          marginBottom: 16,
+        }}
+      >
+        <div className="tabs" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={`tab-btn ${modo === "implantar" ? "active" : ""}`}
+            onClick={() => trocarModo("implantar")}
+          >
+            Implantar PPLs
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${modo === "desimplantar" ? "active" : ""}`}
+            onClick={() => trocarModo("desimplantar")}
+          >
+            Desimplantar PPLs
+          </button>
+        </div>
+
         <button
-          className={`tab-btn ${modo === "implantar" ? "active" : ""}`}
-          onClick={() => trocarModo("implantar")}
+          type="button"
+          className="btn btn-primary"
+          onClick={abrirModalTransferencia}
+          disabled={ativas.length === 0}
         >
-          Implantar PPLs
-        </button>
-        <button
-          className={`tab-btn ${modo === "transferir" ? "active" : ""}`}
-          onClick={() => trocarModo("transferir")}
-        >
-          Transferir PPLs
-        </button>
-        <button
-          className={`tab-btn ${modo === "desimplantar" ? "active" : ""}`}
-          onClick={() => trocarModo("desimplantar")}
-        >
-          Desimplantar PPLs
+          <ArrowLeftRight size={16} />
+          Transferências
         </button>
       </div>
 
       <div className="card">
         <h3 className="card-title">
-          {modo === "implantar" && "Nova Implantação em Lote"}
-          {modo === "transferir" && "Transferência de Empresa / Canteiro em Lote"}
-          {modo === "desimplantar" && "Desimplantação em Lote"}
+          {modo === "implantar"
+            ? "Nova Implantação em Lote"
+            : "Desimplantação em Lote"}
         </h3>
 
         <form onSubmit={handleExecutar}>
           <div className="form-row">
-            {modo !== "desimplantar" && (
+            {modo === "implantar" && (
               <div className="field">
-                <label>
-                  {modo === "implantar" ? "Empresa / Canteiro" : "Nova Empresa / Canteiro"}
-                </label>
+                <label>Empresa / Canteiro</label>
                 <select
                   value={setorId}
                   onChange={(e) => setSetorId(Number(e.target.value))}
@@ -189,9 +274,7 @@ export function ImplantacoesPage() {
 
             <div className="field" style={{ maxWidth: 200 }}>
               <label>
-                {modo === "implantar" && "Data de Início"}
-                {modo === "transferir" && "Data da Transferência"}
-                {modo === "desimplantar" && "Data da Desimplantação"}
+                {modo === "implantar" ? "Data de Início" : "Data da Desimplantação"}
               </label>
               <input
                 type="date"
@@ -220,11 +303,7 @@ export function ImplantacoesPage() {
               {processando ? (
                 <>
                   <Loader2 size={16} className="spin" />
-                  {modo === "implantar"
-                    ? "Implantando..."
-                    : modo === "transferir"
-                    ? "Transferindo..."
-                    : "Desimplantando..."}
+                  {modo === "implantar" ? "Implantando..." : "Desimplantando..."}
                 </>
               ) : (
                 `Confirmar (${selecionados.length} selecionado${
@@ -236,22 +315,23 @@ export function ImplantacoesPage() {
         </form>
 
         <div style={{ marginTop: 18 }}>
-          {modo !== "implantar" && (
+          {modo === "desimplantar" && (
             <div style={{ marginBottom: 10, display: "flex", gap: 10, alignItems: "center" }}>
               <label style={{ fontSize: 13, fontWeight: 600 }}>Filtrar empresa atual:</label>
               <select
                 value={filtroEmpresa}
-                onChange={(e) => setFiltroEmpresa(e.target.value)}
+                onChange={(e) => {
+                  setFiltroEmpresa(e.target.value);
+                  setSelecionados([]);
+                }}
                 style={{ maxWidth: 260 }}
               >
                 <option value="">Todas</option>
-                {Array.from(new Set(ativas.map((a) => a.empresa)))
-                  .sort()
-                  .map((emp) => (
-                    <option key={emp} value={emp}>
-                      {emp}
-                    </option>
-                  ))}
+                {empresasOrigemDisponiveis.map((emp) => (
+                  <option key={emp} value={emp}>
+                    {emp}
+                  </option>
+                ))}
               </select>
             </div>
           )}
@@ -272,7 +352,7 @@ export function ImplantacoesPage() {
                         type="checkbox"
                         checked={
                           listaSelecao.length > 0 &&
-                          selecionados.length === listaSelecao.length
+                          selecionados.length === Math.min(listaSelecao.length, MAX_PRONTUARIOS)
                         }
                         onChange={(e) => {
                           if (!e.target.checked) {
@@ -348,6 +428,180 @@ export function ImplantacoesPage() {
           </table>
         </div>
       </div>
+
+      {modalTransfAberto && (
+        <Modal
+          title="Transferência de Empresa / Canteiro em Lote"
+          onClose={() => !processandoTransf && setModalTransfAberto(false)}
+          maxWidth={780}
+          closeOnBackdrop={false}
+        >
+          {erroTransf && <div className="alert alert-error">{erroTransf}</div>}
+
+          <form onSubmit={handleConfirmarTransferencia}>
+            <div className="form-row">
+              <div className="field">
+                <label>Empresa Origem</label>
+                <select
+                  value={empresaOrigem}
+                  onChange={(e) => {
+                    setEmpresaOrigem(e.target.value);
+                    setSelecionadosTransf([]);
+                    setErroTransf("");
+                  }}
+                >
+                  {empresasOrigemDisponiveis.map((emp) => (
+                    <option key={emp} value={emp}>
+                      {emp}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Nova Empresa / Canteiro (Destino)</label>
+                <select
+                  value={novoSetorId}
+                  onChange={(e) => setNovoSetorId(Number(e.target.value))}
+                  required
+                >
+                  {setores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row" style={{ marginTop: 12 }}>
+              <div className="field" style={{ maxWidth: 200 }}>
+                <label>Data da Transferência</label>
+                <input
+                  type="date"
+                  value={dataTransf}
+                  onChange={(e) => setDataTransf(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label>Motivo / Observação</label>
+                <input
+                  value={motivoTransf}
+                  onChange={(e) => setMotivoTransf(e.target.value)}
+                  placeholder="Opcional"
+                />
+              </div>
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  marginBottom: 8,
+                  color: "var(--navy-900)",
+                }}
+              >
+                PPLs da Empresa Origem ({pplsEmpresaOrigem.length}) — máximo{" "}
+                {MAX_PRONTUARIOS} por transferência
+              </div>
+
+              {pplsEmpresaOrigem.length === 0 ? (
+                <p style={{ color: "var(--muted)", margin: 0 }}>
+                  Nenhum PPL ativo nesta empresa origem.
+                </p>
+              ) : (
+                <div className="table-wrap" style={{ maxHeight: 280, overflowY: "auto" }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th style={{ width: 42 }}>
+                          <input
+                            type="checkbox"
+                            checked={
+                              pplsEmpresaOrigem.length > 0 &&
+                              selecionadosTransf.length ===
+                                Math.min(pplsEmpresaOrigem.length, MAX_PRONTUARIOS)
+                            }
+                            onChange={(e) => {
+                              if (!e.target.checked) {
+                                setSelecionadosTransf([]);
+                                setErroTransf("");
+                                return;
+                              }
+                              if (pplsEmpresaOrigem.length > MAX_PRONTUARIOS) {
+                                setErroTransf(
+                                  `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários. Foram selecionados os 20 primeiros.`
+                                );
+                                setSelecionadosTransf(
+                                  pplsEmpresaOrigem
+                                    .slice(0, MAX_PRONTUARIOS)
+                                    .map((i) => i.ppl_id)
+                                );
+                              } else {
+                                setErroTransf("");
+                                setSelecionadosTransf(
+                                  pplsEmpresaOrigem.map((i) => i.ppl_id)
+                                );
+                              }
+                            }}
+                          />
+                        </th>
+                        <th>Prontuário</th>
+                        <th>Nome do PPL</th>
+                        <th>Desde</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pplsEmpresaOrigem.map((a) => (
+                        <tr key={a.ppl_id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={selecionadosTransf.includes(a.ppl_id)}
+                              onChange={() => toggleSelecionadoTransf(a.ppl_id)}
+                            />
+                          </td>
+                          <td>{a.prontuario}</td>
+                          <td>{a.ppl_nome}</td>
+                          <td>{formatDateBR(a.data_inicio)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setModalTransfAberto(false)}
+                disabled={processandoTransf}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={selecionadosTransf.length === 0 || processandoTransf}
+              >
+                {processandoTransf ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Transferindo...
+                  </>
+                ) : (
+                  `Confirmar Transferência (${selecionadosTransf.length})`
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
