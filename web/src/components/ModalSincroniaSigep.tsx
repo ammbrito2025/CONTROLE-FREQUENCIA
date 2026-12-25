@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
 import {
-  AlertTriangle,
   FileCheck2,
   FileUp,
   Loader2,
   RefreshCw,
-  ShieldAlert,
+  X,
 } from "lucide-react";
 import { api } from "../api";
 import type {
@@ -30,8 +29,6 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
   const [dragOver, setDragOver] = useState(false);
   const [lendoPdf, setLendoPdf] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
-  const [confirmandoPulo, setConfirmandoPulo] = useState(false);
-  const [pulando, setPulando] = useState(false);
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<ResultadoSincronizacao | null>(null);
 
@@ -130,20 +127,6 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
     }
   }
 
-  async function handleConfirmarPulo() {
-    if (pulando || sincronizando) return;
-    setErro("");
-    setPulando(true);
-    try {
-      await api.pularSincronizacao();
-      onPulado();
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro ao registrar salto de sincronia.");
-    } finally {
-      setPulando(false);
-    }
-  }
-
   return (
     <div
       style={{
@@ -158,11 +141,31 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
       }}
     >
       <div className="card" style={{ maxWidth: 560, width: "100%", marginBottom: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <RefreshCw size={22} color="var(--navy-800)" />
-          <h3 className="card-title" style={{ margin: 0, fontSize: 18 }}>
-            Sincronização Diária da Base de PPLs (SIGEP)
-          </h3>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <RefreshCw size={22} color="var(--navy-800)" />
+            <h3 className="card-title" style={{ margin: 0, fontSize: 18 }}>
+              Sincronização da Base de PPLs (SIGEP)
+            </h3>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onPulado}
+            disabled={sincronizando || lendoPdf}
+            title="Fechar"
+            style={{ padding: "4px 8px" }}
+          >
+            <X size={16} />
+          </button>
         </div>
 
         <div
@@ -177,8 +180,7 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
             marginBottom: 14,
           }}
         >
-          <strong>Instruções:</strong> Antes de iniciar os lançamentos do dia (
-          <strong>{formatDateBR(status?.dataHoje)}</strong>), emita o{" "}
+          <strong>Instruções:</strong> Quando necessário atualizar a base de PPLs, emita o{" "}
           <strong>Relatório de Contagem</strong> no <strong>SIGEP</strong> (em formato PDF) e
           envie o arquivo abaixo.
           <br />
@@ -214,75 +216,6 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button type="button" className="btn btn-primary" onClick={onConcluido}>
                 Continuar para o Sistema
-              </button>
-            </div>
-          </div>
-        ) : confirmandoPulo ? (
-          <div>
-            <div
-              style={{
-                background: "#fef2f2",
-                border: "1px solid #fecaca",
-                color: "#991b1b",
-                borderRadius: 8,
-                padding: "14px 16px",
-                marginBottom: 16,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  marginBottom: 6,
-                }}
-              >
-                <ShieldAlert size={19} />
-                Atenção: Modo de Emergência
-              </div>
-              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-                Ao pular a sincronização do SIGEP, o{" "}
-                <strong>banco de dados de PPLs poderá ficar desatualizado</strong> — novos
-                ingressos, mudanças de alojamento ou saídas do dia não serão refletidos no
-                sistema.
-                <br />
-                <br />
-                Tem certeza de que deseja prosseguir sem sincronizar agora?
-              </p>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-                paddingTop: 8,
-              }}
-            >
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setConfirmandoPulo(false)}
-                disabled={pulando}
-              >
-                Voltar e Sincronizar
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={handleConfirmarPulo}
-                disabled={pulando}
-              >
-                {pulando ? (
-                  <>
-                    <Loader2 size={15} className="spin" />
-                    Registrando...
-                  </>
-                ) : (
-                  "Sim, pular sincronia"
-                )}
               </button>
             </div>
           </div>
@@ -369,13 +302,11 @@ export function ModalSincroniaSigep({ status, onConcluido, onPulado }: Props) {
             >
               <button
                 type="button"
-                className="btn btn-danger"
-                onClick={() => setConfirmandoPulo(true)}
+                className="btn btn-secondary"
+                onClick={onPulado}
                 disabled={sincronizando || lendoPdf}
-                title="Use apenas em caso de emergência se não puder emitir a contagem no SIGEP agora"
               >
-                <AlertTriangle size={15} />
-                Pular Sincronia (Emergência)
+                Fechar
               </button>
 
               <button

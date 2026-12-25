@@ -61,9 +61,6 @@ export default function App() {
     try {
       const st = await api.statusSincronizacao();
       setStatusSync(st);
-      if (!st.sincronizadoHoje) {
-        setMostrarModalSync(true);
-      }
     } catch {
       // Se falhar a checagem, não trava o acesso
     }
