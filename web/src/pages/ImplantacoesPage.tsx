@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Loader2 } from "lucide-react";
+import { ArrowLeftRight, Loader2, Search, X } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
@@ -7,6 +7,103 @@ import { formatDateBR, todayISO } from "../utils/date";
 
 type Modo = "implantar" | "desimplantar";
 const MAX_PRONTUARIOS = 20;
+
+function PainelArmazenados({
+  titulo,
+  itens,
+  onRemover,
+  onLimpar,
+}: {
+  titulo: string;
+  itens: { ppl_id: number; prontuario: string; nome: string }[];
+  onRemover: (pplId: number) => void;
+  onLimpar: () => void;
+}) {
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        padding: "10px 12px",
+        borderRadius: 8,
+        border: "1px solid var(--border)",
+        background: "#f8fafc",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: itens.length > 0 ? 8 : 0,
+        }}
+      >
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--navy-900)" }}>
+          {titulo} ({itens.length}/{MAX_PRONTUARIOS})
+        </span>
+        {itens.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onLimpar}
+            style={{ padding: "2px 8px", fontSize: 12 }}
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+      {itens.length === 0 ? (
+        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
+          Nenhum PPL armazenado ainda. Localize pelo prontuário ou selecione na lista abaixo.
+        </div>
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 6,
+            maxHeight: 110,
+            overflowY: "auto",
+          }}
+        >
+          {itens.map((item) => (
+            <span
+              key={item.ppl_id}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "4px 8px",
+                borderRadius: 999,
+                background: "#e0f2fe",
+                color: "#0c4a6e",
+                fontSize: 12,
+                fontWeight: 500,
+              }}
+            >
+              <strong>{item.prontuario}</strong> — {item.nome}
+              <button
+                type="button"
+                onClick={() => onRemover(item.ppl_id)}
+                title="Remover da lista"
+                style={{
+                  background: "none",
+                  border: "none",
+                  padding: 0,
+                  cursor: "pointer",
+                  color: "#0369a1",
+                  display: "inline-flex",
+                  alignItems: "center",
+                }}
+              >
+                <X size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ImplantacoesPage() {
   const [modo, setModo] = useState<Modo>("implantar");
@@ -19,6 +116,7 @@ export function ImplantacoesPage() {
   const [dataRef, setDataRef] = useState<string>(todayISO());
   const [motivo, setMotivo] = useState("");
   const [filtroEmpresa, setFiltroEmpresa] = useState("");
+  const [buscaProntuario, setBuscaProntuario] = useState("");
 
   // Modal de Transferência em Lote
   const [modalTransfAberto, setModalTransfAberto] = useState(false);
@@ -27,6 +125,7 @@ export function ImplantacoesPage() {
   const [dataTransf, setDataTransf] = useState<string>(todayISO());
   const [motivoTransf, setMotivoTransf] = useState("");
   const [selecionadosTransf, setSelecionadosTransf] = useState<number[]>([]);
+  const [buscaProntuarioTransf, setBuscaProntuarioTransf] = useState("");
   const [erroTransf, setErroTransf] = useState("");
   const [processandoTransf, setProcessandoTransf] = useState(false);
 
@@ -62,6 +161,7 @@ export function ImplantacoesPage() {
   function trocarModo(novo: Modo) {
     setModo(novo);
     setSelecionados([]);
+    setBuscaProntuario("");
     setMotivo("");
     setErro("");
     setSucesso("");
@@ -123,6 +223,7 @@ export function ImplantacoesPage() {
     setSucesso("");
     setErroTransf("");
     setSelecionadosTransf([]);
+    setBuscaProntuarioTransf("");
     setMotivoTransf("");
     setDataTransf(todayISO());
     const empresasComAtivos = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
@@ -198,6 +299,19 @@ export function ImplantacoesPage() {
           info: `${a.empresa} (desde ${formatDateBR(a.data_inicio)})`,
         }));
 
+  const termoBusca = buscaProntuario.trim().toLowerCase();
+  const listaSelecaoFiltrada = termoBusca
+    ? listaSelecao.filter(
+        (item) =>
+          item.prontuario.toLowerCase().includes(termoBusca) ||
+          item.nome.toLowerCase().includes(termoBusca)
+      )
+    : listaSelecao;
+
+  const itensArmazenados = selecionados
+    .map((id) => listaSelecao.find((item) => item.ppl_id === id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
   const empresasOrigemDisponiveis = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
   const contagemPorEmpresa = ativas.reduce<Record<string, number>>((acc, a) => {
     acc[a.empresa] = (acc[a.empresa] ?? 0) + 1;
@@ -206,6 +320,20 @@ export function ImplantacoesPage() {
   const pplsEmpresaOrigem = empresaOrigem
     ? ativas.filter((a) => a.empresa === empresaOrigem)
     : ativas;
+  const termoBuscaTransf = buscaProntuarioTransf.trim().toLowerCase();
+  const pplsEmpresaOrigemFiltrados = termoBuscaTransf
+    ? pplsEmpresaOrigem.filter(
+        (a) =>
+          a.prontuario.toLowerCase().includes(termoBuscaTransf) ||
+          a.ppl_nome.toLowerCase().includes(termoBuscaTransf)
+      )
+    : pplsEmpresaOrigem;
+  const itensArmazenadosTransf = selecionadosTransf
+    .map((id) => {
+      const a = ativas.find((item) => item.ppl_id === id);
+      return a ? { ppl_id: a.ppl_id, prontuario: a.prontuario, nome: a.ppl_nome } : null;
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const destinosDisponiveis = empresaOrigem
     ? setores.filter((s) => s.nome !== empresaOrigem)
     : setores;
@@ -322,35 +450,99 @@ export function ImplantacoesPage() {
         </form>
 
         <div style={{ marginTop: 18 }}>
-          {modo === "desimplantar" && (
-            <div style={{ marginBottom: 10, display: "flex", gap: 10, alignItems: "center" }}>
-              <label style={{ fontSize: 13, fontWeight: 600 }}>Filtrar empresa atual:</label>
-              <select
-                value={filtroEmpresa}
-                onChange={(e) => {
-                  setFiltroEmpresa(e.target.value);
-                  setSelecionados([]);
-                }}
-                style={{ maxWidth: 260 }}
-              >
-                <option value="">Todas</option>
-                {empresasOrigemDisponiveis.map((emp) => (
-                  <option key={emp} value={emp}>
-                    {emp}
-                  </option>
-                ))}
-              </select>
+          <div className="form-row" style={{ alignItems: "flex-end", marginBottom: 10 }}>
+            <div className="field" style={{ maxWidth: 320 }}>
+              <label>Localizar PPL por Prontuário</label>
+              <div style={{ position: "relative" }}>
+                <Search
+                  size={15}
+                  style={{
+                    position: "absolute",
+                    left: 10,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "var(--muted)",
+                    pointerEvents: "none",
+                  }}
+                />
+                <input
+                  value={buscaProntuario}
+                  onChange={(e) => setBuscaProntuario(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const termo = buscaProntuario.trim().toLowerCase();
+                      if (!termo) return;
+                      const exato = listaSelecao.find(
+                        (i) => i.prontuario.toLowerCase() === termo
+                      );
+                      const alvo =
+                        exato ??
+                        (listaSelecaoFiltrada.length === 1
+                          ? listaSelecaoFiltrada[0]
+                          : null);
+                      if (alvo) {
+                        if (!selecionados.includes(alvo.ppl_id)) {
+                          toggleSelecionado(alvo.ppl_id);
+                        }
+                        setBuscaProntuario("");
+                      }
+                    }
+                  }}
+                  placeholder="Digite o prontuário (Enter para adicionar)..."
+                  style={{ paddingLeft: 32 }}
+                />
+              </div>
             </div>
-          )}
+
+            {modo === "desimplantar" && (
+              <div className="field" style={{ maxWidth: 260 }}>
+                <label>Filtrar empresa atual</label>
+                <select
+                  value={filtroEmpresa}
+                  onChange={(e) => {
+                    setFiltroEmpresa(e.target.value);
+                    setSelecionados([]);
+                  }}
+                >
+                  <option value="">Todas</option>
+                  {empresasOrigemDisponiveis.map((emp) => (
+                    <option key={emp} value={emp}>
+                      {emp}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <PainelArmazenados
+            titulo={
+              modo === "implantar"
+                ? "PPLs selecionados para implantação"
+                : "PPLs selecionados para desimplantação"
+            }
+            itens={itensArmazenados}
+            onRemover={(pplId) => toggleSelecionado(pplId)}
+            onLimpar={() => {
+              setSelecionados([]);
+              setErro("");
+            }}
+          />
 
           {carregando ? (
-            <p>Carregando...</p>
-          ) : listaSelecao.length === 0 ? (
-            <p style={{ color: "var(--muted)" }}>
-              Nenhum PPL disponível para esta operação.
+            <p style={{ marginTop: 12 }}>Carregando...</p>
+          ) : listaSelecaoFiltrada.length === 0 ? (
+            <p style={{ color: "var(--muted)", marginTop: 12 }}>
+              {termoBusca
+                ? "Nenhum PPL encontrado para o prontuário informado."
+                : "Nenhum PPL disponível para esta operação."}
             </p>
           ) : (
-            <div className="table-wrap" style={{ maxHeight: 340, overflowY: "auto" }}>
+            <div
+              className="table-wrap"
+              style={{ maxHeight: 340, overflowY: "auto", marginTop: 12 }}
+            >
               <table>
                 <thead>
                   <tr>
@@ -358,25 +550,33 @@ export function ImplantacoesPage() {
                       <input
                         type="checkbox"
                         checked={
-                          listaSelecao.length > 0 &&
-                          selecionados.length === Math.min(listaSelecao.length, MAX_PRONTUARIOS)
+                          listaSelecaoFiltrada.length > 0 &&
+                          listaSelecaoFiltrada.every((i) =>
+                            selecionados.includes(i.ppl_id)
+                          )
                         }
                         onChange={(e) => {
+                          const visiveisIds = listaSelecaoFiltrada.map(
+                            (i) => i.ppl_id
+                          );
                           if (!e.target.checked) {
-                            setSelecionados([]);
+                            setSelecionados((prev) =>
+                              prev.filter((id) => !visiveisIds.includes(id))
+                            );
                             setErro("");
                             return;
                           }
-                          if (listaSelecao.length > MAX_PRONTUARIOS) {
+                          const combinados = Array.from(
+                            new Set([...selecionados, ...visiveisIds])
+                          );
+                          if (combinados.length > MAX_PRONTUARIOS) {
                             setErro(
-                              `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários. Foram selecionados os 20 primeiros.`
+                              `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`
                             );
-                            setSelecionados(
-                              listaSelecao.slice(0, MAX_PRONTUARIOS).map((i) => i.ppl_id)
-                            );
+                            setSelecionados(combinados.slice(0, MAX_PRONTUARIOS));
                           } else {
                             setErro("");
-                            setSelecionados(listaSelecao.map((i) => i.ppl_id));
+                            setSelecionados(combinados);
                           }
                         }}
                       />
@@ -387,7 +587,7 @@ export function ImplantacoesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listaSelecao.map((item) => (
+                  {listaSelecaoFiltrada.map((item) => (
                     <tr key={item.ppl_id}>
                       <td>
                         <input
@@ -516,24 +716,84 @@ export function ImplantacoesPage() {
             </div>
 
             <div style={{ marginTop: 16 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  marginBottom: 8,
-                  color: "var(--navy-900)",
-                }}
-              >
-                PPLs da Empresa Origem ({pplsEmpresaOrigem.length}) — máximo{" "}
-                {MAX_PRONTUARIOS} por transferência
+              <div className="form-row" style={{ alignItems: "flex-end", marginBottom: 8 }}>
+                <div className="field" style={{ maxWidth: 320 }}>
+                  <label>Localizar PPL por Prontuário</label>
+                  <div style={{ position: "relative" }}>
+                    <Search
+                      size={15}
+                      style={{
+                        position: "absolute",
+                        left: 10,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        color: "var(--muted)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      value={buscaProntuarioTransf}
+                      onChange={(e) => setBuscaProntuarioTransf(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const termo = buscaProntuarioTransf.trim().toLowerCase();
+                          if (!termo) return;
+                          const exato = pplsEmpresaOrigem.find(
+                            (i) => i.prontuario.toLowerCase() === termo
+                          );
+                          const alvo =
+                            exato ??
+                            (pplsEmpresaOrigemFiltrados.length === 1
+                              ? pplsEmpresaOrigemFiltrados[0]
+                              : null);
+                          if (alvo) {
+                            if (!selecionadosTransf.includes(alvo.ppl_id)) {
+                              toggleSelecionadoTransf(alvo.ppl_id);
+                            }
+                            setBuscaProntuarioTransf("");
+                          }
+                        }
+                      }}
+                      placeholder="Digite o prontuário (Enter para adicionar)..."
+                      style={{ paddingLeft: 32 }}
+                    />
+                  </div>
+                </div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: "var(--navy-900)",
+                    paddingBottom: 8,
+                  }}
+                >
+                  PPLs da Empresa Origem ({pplsEmpresaOrigemFiltrados.length}) — máximo{" "}
+                  {MAX_PRONTUARIOS}
+                </div>
               </div>
 
-              {pplsEmpresaOrigem.length === 0 ? (
-                <p style={{ color: "var(--muted)", margin: 0 }}>
-                  Nenhum PPL ativo nesta empresa origem.
+              <PainelArmazenados
+                titulo="PPLs selecionados para transferência"
+                itens={itensArmazenadosTransf}
+                onRemover={(pplId) => toggleSelecionadoTransf(pplId)}
+                onLimpar={() => {
+                  setSelecionadosTransf([]);
+                  setErroTransf("");
+                }}
+              />
+
+              {pplsEmpresaOrigemFiltrados.length === 0 ? (
+                <p style={{ color: "var(--muted)", margin: "12px 0 0" }}>
+                  {termoBuscaTransf
+                    ? "Nenhum PPL encontrado para o prontuário informado."
+                    : "Nenhum PPL ativo nesta empresa origem."}
                 </p>
               ) : (
-                <div className="table-wrap" style={{ maxHeight: 280, overflowY: "auto" }}>
+                <div
+                  className="table-wrap"
+                  style={{ maxHeight: 260, overflowY: "auto", marginTop: 12 }}
+                >
                   <table>
                     <thead>
                       <tr>
@@ -541,30 +801,35 @@ export function ImplantacoesPage() {
                           <input
                             type="checkbox"
                             checked={
-                              pplsEmpresaOrigem.length > 0 &&
-                              selecionadosTransf.length ===
-                                Math.min(pplsEmpresaOrigem.length, MAX_PRONTUARIOS)
+                              pplsEmpresaOrigemFiltrados.length > 0 &&
+                              pplsEmpresaOrigemFiltrados.every((i) =>
+                                selecionadosTransf.includes(i.ppl_id)
+                              )
                             }
                             onChange={(e) => {
+                              const visiveisIds = pplsEmpresaOrigemFiltrados.map(
+                                (i) => i.ppl_id
+                              );
                               if (!e.target.checked) {
-                                setSelecionadosTransf([]);
+                                setSelecionadosTransf((prev) =>
+                                  prev.filter((id) => !visiveisIds.includes(id))
+                                );
                                 setErroTransf("");
                                 return;
                               }
-                              if (pplsEmpresaOrigem.length > MAX_PRONTUARIOS) {
+                              const combinados = Array.from(
+                                new Set([...selecionadosTransf, ...visiveisIds])
+                              );
+                              if (combinados.length > MAX_PRONTUARIOS) {
                                 setErroTransf(
-                                  `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários. Foram selecionados os 20 primeiros.`
+                                  `O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`
                                 );
                                 setSelecionadosTransf(
-                                  pplsEmpresaOrigem
-                                    .slice(0, MAX_PRONTUARIOS)
-                                    .map((i) => i.ppl_id)
+                                  combinados.slice(0, MAX_PRONTUARIOS)
                                 );
                               } else {
                                 setErroTransf("");
-                                setSelecionadosTransf(
-                                  pplsEmpresaOrigem.map((i) => i.ppl_id)
-                                );
+                                setSelecionadosTransf(combinados);
                               }
                             }}
                           />
@@ -576,7 +841,7 @@ export function ImplantacoesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pplsEmpresaOrigem.map((a) => (
+                      {pplsEmpresaOrigemFiltrados.map((a) => (
                         <tr key={a.ppl_id}>
                           <td>
                             <input
