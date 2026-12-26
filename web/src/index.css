@@ -655,6 +655,7 @@ tr:hover td {
 }
 
 .modal-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -665,6 +666,50 @@ tr:hover td {
   overscroll-behavior: contain;
   box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
   animation: cf-slide-up 0.18s ease-out;
+}
+
+.modal-resize-right {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 16px;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.modal-resize-bottom {
+  position: absolute;
+  left: 12px;
+  right: 16px;
+  bottom: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.modal-resize-corner {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    #94a3b8 45%,
+    #94a3b8 55%,
+    transparent 55%,
+    transparent 72%,
+    #94a3b8 72%,
+    #94a3b8 82%,
+    transparent 82%
+  );
+  border-radius: 0 0 6px 0;
+  opacity: 0.75;
+}
+
+.modal-resize-corner:hover {
+  opacity: 1;
 }
 
 .modal-header {
