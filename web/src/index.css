@@ -574,6 +574,10 @@ tr:hover td {
   font-weight: 700 !important;
 }
 
+.folha-table tr.folha-row-info td {
+  font-weight: 700 !important;
+}
+
 .sig-row {
   display: flex;
   justify-content: space-between;

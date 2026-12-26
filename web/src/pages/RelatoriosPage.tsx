@@ -273,10 +273,18 @@ export function RelatoriosPage() {
                           const temObs = Boolean(
                             r.observacoes && r.observacoes.trim() !== ""
                           );
+                          const temInfo = Boolean(
+                            r.informacao && r.informacao.trim() !== ""
+                          );
+                          const rowClass = temObs
+                            ? "folha-row-obs"
+                            : temInfo
+                            ? "folha-row-info"
+                            : undefined;
                           return (
                             <tr
                               key={r.ppl_id}
-                              className={temObs ? "folha-row-obs" : undefined}
+                              className={rowClass}
                               style={
                                 temObs
                                   ? {
@@ -284,6 +292,8 @@ export function RelatoriosPage() {
                                       color: "#92400e",
                                       fontWeight: 700,
                                     }
+                                  : temInfo
+                                  ? { fontWeight: 700 }
                                   : undefined
                               }
                             >
