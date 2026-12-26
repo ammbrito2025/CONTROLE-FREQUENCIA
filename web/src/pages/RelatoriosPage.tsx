@@ -24,6 +24,13 @@ function extrairMinutosSaida(informacao: string | null | undefined): number | nu
   return horas * 60 + minutos;
 }
 
+function ultimoDiaMesISO(mesYYYYMM: string): string {
+  if (!/^\d{4}-\d{2}$/.test(mesYYYYMM)) return todayISO();
+  const [y, m] = mesYYYYMM.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${mesYYYYMM}-${String(lastDay).padStart(2, "0")}`;
+}
+
 export function RelatoriosPage() {
   const [aba, setAba] = useState<Aba>("folha");
   const [erro, setErro] = useState("");
@@ -39,7 +46,10 @@ export function RelatoriosPage() {
   const [salvandoInfo, setSalvandoInfo] = useState(false);
 
   // Mensal
-  const [mesRef, setMesRef] = useState(todayISO().slice(0, 7));
+  const mesAtual = todayISO().slice(0, 7);
+  const [mesRef, setMesRef] = useState(mesAtual);
+  const [dataIniMensal, setDataIniMensal] = useState(`${mesAtual}-01`);
+  const [dataFimMensal, setDataFimMensal] = useState(ultimoDiaMesISO(mesAtual));
   const [mensalRows, setMensalRows] = useState<RelatorioMensalRow[]>([]);
   const [empresaMensal, setEmpresaMensal] = useState("");
 
@@ -68,10 +78,10 @@ export function RelatoriosPage() {
   }, [aba, dataFolha]);
 
   useEffect(() => {
-    if (aba === "mensal" && mesRef) {
+    if (aba === "mensal" && dataIniMensal && dataFimMensal) {
       gerarMensal();
     }
-  }, [aba, mesRef]);
+  }, [aba, dataIniMensal, dataFimMensal]);
 
   useEffect(() => {
     if (aba === "individual" && pplId && dataIni && dataFim) {
@@ -82,12 +92,12 @@ export function RelatoriosPage() {
   useEffect(() => {
     function onFocus() {
       if (aba === "folha" && dataFolha) gerarFolha();
-      else if (aba === "mensal" && mesRef) gerarMensal();
+      else if (aba === "mensal" && dataIniMensal && dataFimMensal) gerarMensal();
       else if (aba === "individual" && pplId && dataIni && dataFim) gerarIndividual();
     }
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [aba, dataFolha, mesRef, pplId, dataIni, dataFim]);
+  }, [aba, dataFolha, dataIniMensal, dataFimMensal, pplId, dataIni, dataFim]);
 
   async function gerarFolha() {
     setErro("");
@@ -132,9 +142,14 @@ export function RelatoriosPage() {
   }
 
   async function gerarMensal() {
+    if (!dataIniMensal || !dataFimMensal) return;
+    if (dataIniMensal > dataFimMensal) {
+      setErro("A data inicial não pode ser maior que a data final.");
+      return;
+    }
     setErro("");
     try {
-      setMensalRows(await api.relatorioMensal(mesRef));
+      setMensalRows(await api.relatorioMensal(mesRef, dataIniMensal, dataFimMensal));
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao gerar relatório mensal.");
     }
@@ -371,12 +386,35 @@ export function RelatoriosPage() {
           <div className="no-print" style={{ marginBottom: 16 }}>
             <h3 className="card-title">Relatório Mensal de Frequência</h3>
             <div className="form-row">
-              <div className="field" style={{ maxWidth: 200 }}>
+              <div className="field" style={{ maxWidth: 190 }}>
                 <label>Mês de Referência</label>
                 <input
                   type="month"
                   value={mesRef}
-                  onChange={(e) => setMesRef(e.target.value)}
+                  onChange={(e) => {
+                    const novoMes = e.target.value;
+                    setMesRef(novoMes);
+                    if (/^\d{4}-\d{2}$/.test(novoMes)) {
+                      setDataIniMensal(`${novoMes}-01`);
+                      setDataFimMensal(ultimoDiaMesISO(novoMes));
+                    }
+                  }}
+                />
+              </div>
+              <div className="field" style={{ maxWidth: 170 }}>
+                <label>Data de Início</label>
+                <input
+                  type="date"
+                  value={dataIniMensal}
+                  onChange={(e) => setDataIniMensal(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ maxWidth: 170 }}>
+                <label>Data de Fim</label>
+                <input
+                  type="date"
+                  value={dataFimMensal}
+                  onChange={(e) => setDataFimMensal(e.target.value)}
                 />
               </div>
               {mensalRows.length > 0 && (
@@ -431,7 +469,10 @@ export function RelatoriosPage() {
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div>
-                    <strong>REFERÊNCIA:</strong> {formatMesExtenso(mesRef)}
+                    <strong>REFERÊNCIA:</strong>{" "}
+                    {dataIniMensal && dataFimMensal
+                      ? `${formatDateBR(dataIniMensal)} a ${formatDateBR(dataFimMensal)}`
+                      : formatMesExtenso(mesRef)}
                   </div>
                   <div style={{ marginTop: 4 }}>Data de emissão: {hojeBR}</div>
                 </div>

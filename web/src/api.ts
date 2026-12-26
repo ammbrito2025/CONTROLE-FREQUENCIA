@@ -312,8 +312,16 @@ export const api = {
 
   folhaDiaria: (data: string) =>
     request<FolhaDiariaRow[]>(`/relatorios/folha-diaria?data=${encodeURIComponent(data)}`),
-  relatorioMensal: (mes: string) =>
-    request<RelatorioMensalRow[]>(`/relatorios/mensal?mes=${encodeURIComponent(mes)}`),
+  relatorioMensal: (mes: string, dataInicial?: string, dataFinal?: string) => {
+    const qs = new URLSearchParams();
+    if (dataInicial && dataFinal) {
+      qs.set("dataInicial", dataInicial);
+      qs.set("dataFinal", dataFinal);
+    } else {
+      qs.set("mes", mes);
+    }
+    return request<RelatorioMensalRow[]>(`/relatorios/mensal?${qs.toString()}`);
+  },
   relatorioIndividual: (pplId: number, dataInicial: string, dataFinal: string) =>
     request<RelatorioIndividualRow[]>(
       `/relatorios/individual?pplId=${pplId}&dataInicial=${encodeURIComponent(dataInicial)}&dataFinal=${encodeURIComponent(dataFinal)}`
