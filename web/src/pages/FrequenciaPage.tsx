@@ -54,7 +54,6 @@ export function FrequenciaPage() {
       .listarSetores(true)
       .then((s) => {
         setSetores(s);
-        if (s.length > 0) setSetorId(s[0].id);
       })
       .catch((err) => setErro(err instanceof Error ? err.message : "Erro ao carregar setores."));
   }, []);
@@ -302,9 +301,18 @@ export function FrequenciaPage() {
           <div className="field">
             <label>Empresa / Canteiro</label>
             <select
-              value={setorId}
-              onChange={(e) => setSetorId(Number(e.target.value))}
+              value={setorId || ""}
+              onChange={(e) => {
+                const novoId = Number(e.target.value);
+                setSetorId(novoId);
+                if (!novoId) {
+                  setLinhas([]);
+                  setSelecionadoPplId(null);
+                  setModalEditarAberto(false);
+                }
+              }}
             >
+              <option value="">Escolher empresa...</option>
               {setores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nome}
@@ -329,7 +337,11 @@ export function FrequenciaPage() {
               }}
             />
           </div>
-          <button className="btn btn-secondary" onClick={carregarPPLs}>
+          <button
+            className="btn btn-secondary"
+            onClick={carregarPPLs}
+            disabled={!setorId || carregando}
+          >
             Atualizar Lista
           </button>
         </div>
@@ -371,6 +383,10 @@ export function FrequenciaPage() {
 
         {carregando ? (
           <p>Carregando...</p>
+        ) : !setorId ? (
+          <p style={{ color: "var(--muted)" }}>
+            Escolha uma empresa / canteiro acima para listar os PPLs e atribuir frequência.
+          </p>
         ) : linhas.length === 0 ? (
           <p style={{ color: "var(--muted)" }}>
             Nenhum PPL implantado nesta empresa/canteiro para a data selecionada.
