@@ -276,12 +276,13 @@ export function RelatoriosPage() {
                           return (
                             <tr
                               key={r.ppl_id}
+                              className={temObs ? "folha-row-obs" : undefined}
                               style={
                                 temObs
                                   ? {
                                       background: "#fef3c7",
                                       color: "#92400e",
-                                      fontWeight: 600,
+                                      fontWeight: 700,
                                     }
                                   : undefined
                               }

@@ -568,6 +568,12 @@ tr:hover td {
   text-align: center;
 }
 
+.folha-table tr.folha-row-obs td {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+
 .sig-row {
   display: flex;
   justify-content: space-between;
