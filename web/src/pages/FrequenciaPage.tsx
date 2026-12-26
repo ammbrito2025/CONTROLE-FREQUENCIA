@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Lock, Pencil, Users } from "lucide-react";
 import { api } from "../api";
 import type { FrequenciaPPLRow, Setor, StatusFrequencia } from "../types";
-import { formatDateBR, isWeekendISO, todayISO } from "../utils/date";
+import { formatDateBR, getFeriadoNacional, isWeekendISO, todayISO } from "../utils/date";
 
 const STATUS_OPCOES: StatusFrequencia[] = [
   "Presente",
@@ -19,7 +19,9 @@ export function FrequenciaPage() {
 
   const hoje = todayISO();
   const dataFutura = Boolean(dataRef && dataRef > hoje);
-  const statusPadrao: StatusFrequencia = isWeekendISO(dataRef) ? "DSR" : "Presente";
+  const feriadoNacional = getFeriadoNacional(dataRef);
+  const statusPadrao: StatusFrequencia =
+    isWeekendISO(dataRef) || Boolean(feriadoNacional) ? "DSR" : "Presente";
 
   const [selecionadoPplId, setSelecionadoPplId] = useState<number | null>(null);
   const [modalEditarAberto, setModalEditarAberto] = useState(false);
@@ -77,6 +79,10 @@ export function FrequenciaPage() {
         data.map((r) => ({
           ...r,
           status: r.status ?? statusPadrao,
+          observacao:
+            !r.ja_registrado && !r.observacao && feriadoNacional
+              ? "Feriado"
+              : r.observacao ?? "",
         }))
       );
       setSelecionadoPplId(null);
@@ -345,6 +351,24 @@ export function FrequenciaPage() {
             Atualizar Lista
           </button>
         </div>
+
+        {feriadoNacional && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: "9px 12px",
+              borderRadius: 8,
+              background: "#fef3c7",
+              border: "1px solid #f59e0b",
+              color: "#92400e",
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            Feriado Nacional identificado nesta data: {feriadoNacional} — pendentes
+            definidos automaticamente como DSR (Feriado).
+          </div>
+        )}
       </div>
 
       <div className="card">
