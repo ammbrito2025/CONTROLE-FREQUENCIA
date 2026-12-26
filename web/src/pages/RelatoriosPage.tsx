@@ -41,6 +41,34 @@ export function RelatoriosPage() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (aba === "folha" && dataFolha) {
+      gerarFolha();
+    }
+  }, [aba, dataFolha]);
+
+  useEffect(() => {
+    if (aba === "mensal" && mesRef) {
+      gerarMensal();
+    }
+  }, [aba, mesRef]);
+
+  useEffect(() => {
+    if (aba === "individual" && pplId && dataIni && dataFim) {
+      gerarIndividual();
+    }
+  }, [aba, pplId, dataIni, dataFim]);
+
+  useEffect(() => {
+    function onFocus() {
+      if (aba === "folha" && dataFolha) gerarFolha();
+      else if (aba === "mensal" && mesRef) gerarMensal();
+      else if (aba === "individual" && pplId && dataIni && dataFim) gerarIndividual();
+    }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [aba, dataFolha, mesRef, pplId, dataIni, dataFim]);
+
   async function gerarFolha() {
     setErro("");
     try {
