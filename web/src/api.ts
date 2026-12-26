@@ -104,10 +104,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(`${BASE_URL}${path}`, {
-      ...options,
-      headers,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${BASE_URL}${path}`, {
+        ...options,
+        headers,
+      });
+    } catch (netErr) {
+      const elapsedMs = Math.round(performance.now() - startedAt);
+      console.error(`[DB ERRO REDE] ${method} ${path} (${elapsedMs}ms):`, netErr);
+      throw new Error(
+        "Sem conexão com a internet ou falha ao acessar o servidor. Verifique sua rede e tente novamente."
+      );
+    }
 
     const data = await res.json().catch(() => ({}));
     const elapsedMs = Math.round(performance.now() - startedAt);
