@@ -215,12 +215,27 @@ export const api = {
     prontuario: string;
     nome: string;
     alojamento: string;
+    informacao?: string;
     observacoes: string;
   }) => request<PPL>("/ppls", { method: "POST", body: JSON.stringify(body) }),
   editarPPL: (
     id: number,
-    body: { prontuario: string; nome: string; alojamento: string; observacoes: string }
+    body: {
+      prontuario: string;
+      nome: string;
+      alojamento: string;
+      informacao?: string;
+      observacoes: string;
+    }
   ) => request<PPL>(`/ppls/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  atualizarInfoFolhaPPL: (
+    id: number,
+    body: { informacao: string; observacoes: string }
+  ) =>
+    request<{ id: number; informacao: string | null; observacoes: string | null }>(
+      `/ppls/${id}/folha-info`,
+      { method: "PATCH", body: JSON.stringify(body) }
+    ),
   alterarStatusPPL: (id: number, ativo: boolean) =>
     request<PPL>(`/ppls/${id}/status`, { method: "PATCH", body: JSON.stringify({ ativo }) }),
 

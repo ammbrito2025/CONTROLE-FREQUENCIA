@@ -19,6 +19,7 @@ export interface PPL {
   prontuario: string;
   nome: string;
   alojamento: string | null;
+  informacao?: string | null;
   observacoes: string | null;
   ativo: boolean;
   criado_em?: string;
@@ -73,6 +74,7 @@ export interface FolhaDiariaRow {
   prontuario: string;
   nome: string;
   alojamento: string;
+  informacao: string;
   observacoes: string;
 }
 

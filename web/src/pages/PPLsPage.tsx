@@ -14,6 +14,7 @@ export function PPLsPage() {
   const [prontuario, setProntuario] = useState("");
   const [nome, setNome] = useState("");
   const [alojamento, setAlojamento] = useState("");
+  const [informacao, setInformacao] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -43,6 +44,7 @@ export function PPLsPage() {
     setProntuario("");
     setNome("");
     setAlojamento("");
+    setInformacao("");
     setObservacoes("");
     setModalAberto(true);
   }
@@ -53,6 +55,7 @@ export function PPLsPage() {
     setProntuario(p.prontuario);
     setNome(p.nome);
     setAlojamento(p.alojamento ?? "");
+    setInformacao(p.informacao ?? "");
     setObservacoes(p.observacoes ?? "");
     setModalAberto(true);
   }
@@ -65,10 +68,10 @@ export function PPLsPage() {
     setSalvando(true);
     try {
       if (editId) {
-        await api.editarPPL(editId, { prontuario, nome, alojamento, observacoes });
+        await api.editarPPL(editId, { prontuario, nome, alojamento, informacao, observacoes });
         setSucesso("PPL atualizado com sucesso.");
       } else {
-        await api.cadastrarPPL({ prontuario, nome, alojamento, observacoes });
+        await api.cadastrarPPL({ prontuario, nome, alojamento, informacao, observacoes });
         setSucesso("PPL cadastrado com sucesso.");
       }
       setModalAberto(false);
@@ -223,6 +226,26 @@ export function PPLsPage() {
             <div className="field">
               <label>Nome completo</label>
               <input value={nome} onChange={(e) => setNome(e.target.value)} required />
+            </div>
+
+            <div className="field">
+              <label>Informação (Folha Diária)</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  value={informacao}
+                  onChange={(e) => setInformacao(e.target.value)}
+                  placeholder="Opcional — exibido na coluna Informação"
+                />
+                {informacao && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setInformacao("")}
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="field">

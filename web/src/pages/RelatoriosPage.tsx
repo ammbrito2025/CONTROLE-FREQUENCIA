@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Loader2, Pencil } from "lucide-react";
 import { api } from "../api";
+import { Modal } from "../components/Modal";
 import type {
   FolhaDiariaRow,
   PPL,
@@ -17,6 +19,10 @@ export function RelatoriosPage() {
   // Folha Diária
   const [dataFolha, setDataFolha] = useState(todayISO());
   const [folhaRows, setFolhaRows] = useState<FolhaDiariaRow[]>([]);
+  const [editFolhaRow, setEditFolhaRow] = useState<FolhaDiariaRow | null>(null);
+  const [editInfo, setEditInfo] = useState("");
+  const [editObs, setEditObs] = useState("");
+  const [salvandoInfo, setSalvandoInfo] = useState(false);
 
   // Mensal
   const [mesRef, setMesRef] = useState(todayISO().slice(0, 7));
@@ -75,6 +81,34 @@ export function RelatoriosPage() {
       setFolhaRows(await api.folhaDiaria(dataFolha));
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao gerar folha diária.");
+    }
+  }
+
+  function abrirEditarFolha(row: FolhaDiariaRow) {
+    setErro("");
+    setEditFolhaRow(row);
+    setEditInfo(row.informacao ?? "");
+    setEditObs(row.observacoes ?? "");
+  }
+
+  async function handleSalvarInfoFolha(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editFolhaRow || salvandoInfo) return;
+    setErro("");
+    setSalvandoInfo(true);
+    try {
+      await api.atualizarInfoFolhaPPL(editFolhaRow.ppl_id, {
+        informacao: editInfo,
+        observacoes: editObs,
+      });
+      setEditFolhaRow(null);
+      await gerarFolha();
+    } catch (err) {
+      setErro(
+        err instanceof Error ? err.message : "Erro ao atualizar informação/observação."
+      );
+    } finally {
+      setSalvandoInfo(false);
     }
   }
 
@@ -213,6 +247,9 @@ export function RelatoriosPage() {
                           <th style={{ width: 70 }}>Retorno</th>
                           <th style={{ width: "20%" }}>Informação</th>
                           <th>Observações</th>
+                          <th className="no-print" style={{ width: 58, textAlign: "center" }}>
+                            Editar
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -224,8 +261,19 @@ export function RelatoriosPage() {
                             <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
                             <td />
                             <td />
-                            <td />
+                            <td>{r.informacao || ""}</td>
                             <td>{r.observacoes || ""}</td>
+                            <td className="no-print" style={{ textAlign: "center" }}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => abrirEditarFolha(r)}
+                                title="Editar Informação / Observação"
+                                style={{ padding: "4px 8px" }}
+                              >
+                                <Pencil size={13} />
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -612,6 +660,91 @@ export function RelatoriosPage() {
             </div>
           )}
         </div>
+      )}
+
+      {editFolhaRow && (
+        <Modal
+          title="Editar Informação e Observação"
+          onClose={() => !salvandoInfo && setEditFolhaRow(null)}
+          maxWidth={520}
+          closeOnBackdrop={false}
+        >
+          <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "var(--muted)" }}>
+            PPL: <strong>{editFolhaRow.prontuario} — {editFolhaRow.nome}</strong>
+          </p>
+          <form
+            onSubmit={handleSalvarInfoFolha}
+            style={{ display: "flex", flexDirection: "column", gap: 12 }}
+          >
+            <div className="field">
+              <label>Informação</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  value={editInfo}
+                  onChange={(e) => setEditInfo(e.target.value)}
+                  placeholder="Ex.: Consulta médica, audiência..."
+                  autoFocus
+                />
+                {editInfo && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setEditInfo("")}
+                    title="Remover informação"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Observações</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  value={editObs}
+                  onChange={(e) => setEditObs(e.target.value)}
+                  placeholder="Observação do PPL na folha diária"
+                />
+                {editObs && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setEditObs("")}
+                    title="Remover observação"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditFolhaRow(null)}
+                disabled={salvandoInfo}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={salvandoInfo}
+              >
+                {salvandoInfo ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  "Salvar"
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
