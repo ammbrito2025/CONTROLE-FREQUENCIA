@@ -230,9 +230,21 @@ export const api = {
   ) => request<PPL>(`/ppls/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   atualizarInfoFolhaPPL: (
     id: number,
-    body: { informacao: string; observacoes: string }
+    body: {
+      data: string;
+      informacao: string;
+      observacoes: string;
+      saida: string;
+      retorno: string;
+    }
   ) =>
-    request<{ id: number; informacao: string | null; observacoes: string | null }>(
+    request<{
+      id: number;
+      informacao: string | null;
+      observacoes: string | null;
+      saida: string | null;
+      retorno: string | null;
+    }>(
       `/ppls/${id}/folha-info`,
       { method: "PATCH", body: JSON.stringify(body) }
     ),

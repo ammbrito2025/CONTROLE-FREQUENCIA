@@ -20,6 +20,8 @@ export function RelatoriosPage() {
   const [dataFolha, setDataFolha] = useState(todayISO());
   const [folhaRows, setFolhaRows] = useState<FolhaDiariaRow[]>([]);
   const [editFolhaRow, setEditFolhaRow] = useState<FolhaDiariaRow | null>(null);
+  const [editSaida, setEditSaida] = useState("");
+  const [editRetorno, setEditRetorno] = useState("");
   const [editInfo, setEditInfo] = useState("");
   const [editObs, setEditObs] = useState("");
   const [salvandoInfo, setSalvandoInfo] = useState(false);
@@ -87,6 +89,8 @@ export function RelatoriosPage() {
   function abrirEditarFolha(row: FolhaDiariaRow) {
     setErro("");
     setEditFolhaRow(row);
+    setEditSaida(row.saida ?? "");
+    setEditRetorno(row.retorno ?? "");
     setEditInfo(row.informacao ?? "");
     setEditObs(row.observacoes ?? "");
   }
@@ -98,6 +102,9 @@ export function RelatoriosPage() {
     setSalvandoInfo(true);
     try {
       await api.atualizarInfoFolhaPPL(editFolhaRow.ppl_id, {
+        data: dataFolha,
+        saida: editSaida,
+        retorno: editRetorno,
         informacao: editInfo,
         observacoes: editObs,
       });
@@ -283,8 +290,8 @@ export function RelatoriosPage() {
                               <td>{r.prontuario}</td>
                               <td>{r.nome}</td>
                               <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
-                              <td />
-                              <td />
+                              <td style={{ textAlign: "center" }}>{r.saida || ""}</td>
+                              <td style={{ textAlign: "center" }}>{r.retorno || ""}</td>
                               <td>{r.informacao || ""}</td>
                               <td>{r.observacoes || ""}</td>
                               <td className="no-print" style={{ textAlign: "center" }}>
@@ -702,6 +709,51 @@ export function RelatoriosPage() {
             onSubmit={handleSalvarInfoFolha}
             style={{ display: "flex", flexDirection: "column", gap: 12 }}
           >
+            <div className="form-row">
+              <div className="field">
+                <label>Saída</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    value={editSaida}
+                    onChange={(e) => setEditSaida(e.target.value)}
+                    placeholder="Ex.: 07:30"
+                    autoFocus
+                  />
+                  {editSaida && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setEditSaida("")}
+                      title="Remover saída"
+                    >
+                      Remover
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="field">
+                <label>Chegada / Retorno</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    value={editRetorno}
+                    onChange={(e) => setEditRetorno(e.target.value)}
+                    placeholder="Ex.: 17:00"
+                  />
+                  {editRetorno && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setEditRetorno("")}
+                      title="Remover chegada"
+                    >
+                      Remover
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="field">
               <label>Informação</label>
               <div style={{ display: "flex", gap: 8 }}>
@@ -709,7 +761,6 @@ export function RelatoriosPage() {
                   value={editInfo}
                   onChange={(e) => setEditInfo(e.target.value)}
                   placeholder="Ex.: Consulta médica, audiência..."
-                  autoFocus
                 />
                 {editInfo && (
                   <button

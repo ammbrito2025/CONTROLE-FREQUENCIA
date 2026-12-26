@@ -74,6 +74,8 @@ export interface FolhaDiariaRow {
   prontuario: string;
   nome: string;
   alojamento: string;
+  saida: string;
+  retorno: string;
   informacao: string;
   observacoes: string;
 }
