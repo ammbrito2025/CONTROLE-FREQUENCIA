@@ -145,8 +145,6 @@ export function ImplantacoesPage() {
       setAtivas(a);
       setDisponiveis(d);
       setSetores(s);
-      if (s.length > 0 && setorId === 0) setSetorId(s[0].id);
-      if (s.length > 0 && novoSetorId === 0) setNovoSetorId(s[0].id);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar dados.");
     } finally {
@@ -161,6 +159,7 @@ export function ImplantacoesPage() {
   function trocarModo(novo: Modo) {
     setModo(novo);
     setSelecionados([]);
+    setSetorId(0);
     setBuscaProntuario("");
     setMotivo("");
     setErro("");
@@ -184,6 +183,10 @@ export function ImplantacoesPage() {
   async function handleExecutar(e: React.FormEvent) {
     e.preventDefault();
     if (processando) return;
+    if (modo === "implantar" && !setorId) {
+      setErro("Selecione uma empresa / canteiro.");
+      return;
+    }
     if (selecionados.length > MAX_PRONTUARIOS) {
       setErro(`O limite máximo por operação é de ${MAX_PRONTUARIOS} prontuários.`);
       return;
@@ -209,6 +212,7 @@ export function ImplantacoesPage() {
         setSucesso("PPL(s) desimplantado(s) com sucesso.");
       }
       setSelecionados([]);
+      setSetorId(0);
       setMotivo("");
       await carregar();
     } catch (err) {
@@ -228,10 +232,7 @@ export function ImplantacoesPage() {
     setDataTransf(todayISO());
     const empresasComAtivos = Array.from(new Set(ativas.map((a) => a.empresa))).sort();
     setEmpresaOrigem(empresasComAtivos[0] ?? "");
-    if (setores.length > 0) {
-      const destinoDiferente = setores.find((s) => s.nome !== empresasComAtivos[0]);
-      setNovoSetorId(destinoDiferente?.id ?? setores[0].id);
-    }
+    setNovoSetorId(0);
     setModalTransfAberto(true);
   }
 
@@ -254,6 +255,10 @@ export function ImplantacoesPage() {
     if (processandoTransf) return;
     if (selecionadosTransf.length === 0) {
       setErroTransf("Selecione pelo menos um PPL.");
+      return;
+    }
+    if (!novoSetorId) {
+      setErroTransf("Selecione a empresa / canteiro de destino.");
       return;
     }
     if (selecionadosTransf.length > MAX_PRONTUARIOS) {
@@ -394,10 +399,11 @@ export function ImplantacoesPage() {
               <div className="field">
                 <label>Empresa / Canteiro</label>
                 <select
-                  value={setorId}
+                  value={setorId || ""}
                   onChange={(e) => setSetorId(Number(e.target.value))}
                   required
                 >
+                  <option value="">Selecione uma empresa / canteiro...</option>
                   {setores.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.nome}
@@ -660,10 +666,10 @@ export function ImplantacoesPage() {
                       ? setores.filter((s) => s.nome !== novaOrigem)
                       : setores;
                     if (
-                      possiveisDestinos.length > 0 &&
+                      novoSetorId &&
                       !possiveisDestinos.some((d) => d.id === novoSetorId)
                     ) {
-                      setNovoSetorId(possiveisDestinos[0].id);
+                      setNovoSetorId(0);
                     }
                   }}
                 >
@@ -681,10 +687,11 @@ export function ImplantacoesPage() {
               <div className="field">
                 <label>Nova Empresa / Canteiro (Destino)</label>
                 <select
-                  value={novoSetorId}
+                  value={novoSetorId || ""}
                   onChange={(e) => setNovoSetorId(Number(e.target.value))}
                   required
                 >
+                  <option value="">Selecione uma empresa / canteiro...</option>
                   {destinosDisponiveis.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.nome}
