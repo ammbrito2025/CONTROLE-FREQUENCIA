@@ -177,8 +177,9 @@ export function RelatoriosPage() {
                     <table className="folha-table" style={{ width: "100%", borderCollapse: "collapse" }}>
                       <thead>
                         <tr>
+                          <th style={{ width: 42, textAlign: "center" }}>Nº</th>
                           <th style={{ width: 95 }}>Prontuário</th>
-                          <th style={{ width: "26%" }}>Nome</th>
+                          <th style={{ width: "25%" }}>Nome</th>
                           <th style={{ width: 55 }}>Aloj.</th>
                           <th style={{ width: 70 }}>Saída</th>
                           <th style={{ width: 70 }}>Retorno</th>
@@ -187,8 +188,9 @@ export function RelatoriosPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {lista.map((r) => (
+                        {lista.map((r, idx) => (
                           <tr key={r.ppl_id}>
+                            <td style={{ textAlign: "center" }}>{idx + 1}</td>
                             <td>{r.prontuario}</td>
                             <td>{r.nome}</td>
                             <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
