@@ -85,6 +85,7 @@ export interface RelatorioMensalRow {
   ppl_id: number;
   prontuario: string;
   nome: string;
+  periodo_implantacao?: string;
   dias_trabalhados: number;
   faltas_justificadas: number;
   faltas_injustificadas: number;

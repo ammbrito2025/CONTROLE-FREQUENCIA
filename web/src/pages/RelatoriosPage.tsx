@@ -414,6 +414,7 @@ export function RelatoriosPage() {
                       <th style={{ width: 110 }}>PRONTUÁRIO</th>
                       <th>NOME DO PPL</th>
                       {!empresaMensal && <th>EMPRESA</th>}
+                      <th style={{ width: 185 }}>PERÍODO IMPLANTAÇÃO</th>
                       <th style={{ width: 95 }}>DIAS TRAB.</th>
                       <th style={{ width: 105 }}>FALTAS JUST.</th>
                       <th style={{ width: 110 }}>FALTAS INJUST.</th>
@@ -426,6 +427,7 @@ export function RelatoriosPage() {
                         <td>{r.prontuario}</td>
                         <td>{r.nome}</td>
                         {!empresaMensal && <td>{r.empresa}</td>}
+                        <td>{r.periodo_implantacao || "-"}</td>
                         <td>{r.dias_trabalhados}</td>
                         <td>{r.faltas_justificadas}</td>
                         <td>{r.faltas_injustificadas}</td>
