@@ -253,29 +253,45 @@ export function RelatoriosPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {lista.map((r, idx) => (
-                          <tr key={r.ppl_id}>
-                            <td style={{ textAlign: "center" }}>{idx + 1}</td>
-                            <td>{r.prontuario}</td>
-                            <td>{r.nome}</td>
-                            <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
-                            <td />
-                            <td />
-                            <td>{r.informacao || ""}</td>
-                            <td>{r.observacoes || ""}</td>
-                            <td className="no-print" style={{ textAlign: "center" }}>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => abrirEditarFolha(r)}
-                                title="Editar Informação / Observação"
-                                style={{ padding: "4px 8px" }}
-                              >
-                                <Pencil size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {lista.map((r, idx) => {
+                          const temObs = Boolean(
+                            r.observacoes && r.observacoes.trim() !== ""
+                          );
+                          return (
+                            <tr
+                              key={r.ppl_id}
+                              style={
+                                temObs
+                                  ? {
+                                      background: "#fef3c7",
+                                      color: "#92400e",
+                                      fontWeight: 600,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              <td style={{ textAlign: "center" }}>{idx + 1}</td>
+                              <td>{r.prontuario}</td>
+                              <td>{r.nome}</td>
+                              <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
+                              <td />
+                              <td />
+                              <td>{r.informacao || ""}</td>
+                              <td>{r.observacoes || ""}</td>
+                              <td className="no-print" style={{ textAlign: "center" }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => abrirEditarFolha(r)}
+                                  title="Editar Informação / Observação"
+                                  style={{ padding: "4px 8px" }}
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
