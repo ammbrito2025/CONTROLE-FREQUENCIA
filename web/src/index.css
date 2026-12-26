@@ -736,29 +736,66 @@ tr:hover td {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+  .app-shell,
+  .main-area {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
   .sidebar,
   .topbar,
   .no-print {
     display: none !important;
   }
   .content {
-    padding: 0;
-    max-width: 100%;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
   }
   .card,
   .report-paper {
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .table-wrap {
+    overflow: visible !important;
   }
   .print-only {
     display: block;
   }
-  .empresa-bloco {
-    break-inside: avoid;
+  .empresa-titulo {
+    break-after: avoid;
+    page-break-after: avoid;
   }
-  body {
-    background: #fff;
+  .empresa-bloco-compacta {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .empresa-assinaturas {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .folha-table thead {
+    display: table-header-group;
+  }
+  .folha-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .folha-table th,
+  .folha-table td {
+    padding: 3px 6px;
+    font-size: 11px;
   }
 }

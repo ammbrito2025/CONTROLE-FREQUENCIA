@@ -231,8 +231,17 @@ export function RelatoriosPage() {
               </div>
 
               {Object.entries(folhaPorEmpresa).map(([empresa, lista]) => (
-                <div key={empresa} className="empresa-bloco" style={{ marginBottom: 22 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+                <div
+                  key={empresa}
+                  className={`empresa-bloco ${
+                    lista.length <= 18 ? "empresa-bloco-compacta" : ""
+                  }`}
+                  style={{ marginBottom: 18 }}
+                >
+                  <div
+                    className="empresa-titulo"
+                    style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}
+                  >
                     EMPRESA / CANTEIRO: {empresa}
                   </div>
                   <div className="table-wrap">
@@ -296,6 +305,7 @@ export function RelatoriosPage() {
                     </table>
                   </div>
                   <div
+                    className="empresa-assinaturas"
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
