@@ -12,6 +12,18 @@ import { formatDateBR, formatMesExtenso, todayISO } from "../utils/date";
 
 type Aba = "folha" | "mensal" | "individual";
 
+function extrairMinutosSaida(informacao: string | null | undefined): number | null {
+  if (!informacao) return null;
+  const match = informacao.match(
+    /sa[ií]da\b[^0-9\n]{0,10}(\d{1,2})(?::(\d{2})|h(\d{0,2}))/i
+  );
+  if (!match) return null;
+  const horas = Number(match[1]);
+  const minutos = Number(match[2] ?? match[3] ?? 0);
+  if (isNaN(horas) || isNaN(minutos) || horas > 23 || minutos > 59) return null;
+  return horas * 60 + minutos;
+}
+
 export function RelatoriosPage() {
   const [aba, setAba] = useState<Aba>("folha");
   const [erro, setErro] = useState("");
@@ -140,12 +152,23 @@ export function RelatoriosPage() {
     }
   }
 
-  // Agrupamento Folha Diária por empresa
+  // Agrupamento Folha Diária por empresa (priorizando "Saída + horário" no início)
   const folhaPorEmpresa = folhaRows.reduce<Record<string, FolhaDiariaRow[]>>((acc, r) => {
     if (!acc[r.empresa]) acc[r.empresa] = [];
     acc[r.empresa].push(r);
     return acc;
   }, {});
+
+  for (const lista of Object.values(folhaPorEmpresa)) {
+    lista.sort((a, b) => {
+      const mA = extrairMinutosSaida(a.informacao);
+      const mB = extrairMinutosSaida(b.informacao);
+      if (mA !== null && mB === null) return -1;
+      if (mA === null && mB !== null) return 1;
+      if (mA !== null && mB !== null && mA !== mB) return mA - mB;
+      return a.nome.localeCompare(b.nome, "pt-BR");
+    });
+  }
 
   // Dados Mensal filtrados
   const mensalFiltrado = empresaMensal
