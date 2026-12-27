@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
-import { Building2, Loader2, Pencil } from "lucide-react";
+import { AlertTriangle, Building2, Loader2, Pencil, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import type { Setor } from "../types";
 
-export function SetoresPage() {
+export function SetoresPage({ ehAdmin = false }: { ehAdmin?: boolean }) {
   const [setores, setSetores] = useState<Setor[]>([]);
   const [modalAberto, setModalAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [editId, setEditId] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
+
+  // Modal de exclusão segura (apenas Administrador)
+  const [setorExcluir, setSetorExcluir] = useState<Setor | null>(null);
+  const [confirmacaoNome, setConfirmacaoNome] = useState("");
+  const [confirmouCiente, setConfirmouCiente] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExcluir, setErroExcluir] = useState("");
+
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -81,6 +89,40 @@ export function SetoresPage() {
     }
   }
 
+  function abrirExcluir(setor: Setor) {
+    if (!ehAdmin) return;
+    setErro("");
+    setSucesso("");
+    setErroExcluir("");
+    setConfirmacaoNome("");
+    setConfirmouCiente(false);
+    setSetorExcluir(setor);
+  }
+
+  async function handleConfirmarExclusao(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ehAdmin || !setorExcluir || excluindo) return;
+    if (confirmacaoNome.trim() !== setorExcluir.nome || !confirmouCiente) {
+      setErroExcluir("Preencha o nome exato da empresa e marque a caixa de confirmação.");
+      return;
+    }
+    setErroExcluir("");
+    setExcluindo(true);
+    try {
+      await api.excluirSetor(setorExcluir.id, confirmacaoNome.trim());
+      const nomeExcluido = setorExcluir.nome;
+      setSetorExcluir(null);
+      setSucesso(`Empresa/canteiro "${nomeExcluido}" excluído permanentemente.`);
+      await carregar();
+    } catch (err) {
+      setErroExcluir(
+        err instanceof Error ? err.message : "Erro ao excluir empresa/canteiro."
+      );
+    } finally {
+      setExcluindo(false);
+    }
+  }
+
   return (
     <div>
       {erro && <div className="alert alert-error">{erro}</div>}
@@ -129,7 +171,7 @@ export function SetoresPage() {
                         {s.ativo ? "Ativo" : "Inativo"}
                       </span>
                     </td>
-                    <td style={{ display: "flex", gap: 8 }}>
+                    <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -145,6 +187,17 @@ export function SetoresPage() {
                       >
                         {s.ativo ? "Inativar" : "Ativar"}
                       </button>
+                      {ehAdmin && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => abrirExcluir(s)}
+                          title="Excluir empresa permanentemente (apenas Administrador)"
+                        >
+                          <Trash2 size={13} />
+                          Excluir
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -191,6 +244,110 @@ export function SetoresPage() {
                   "Salvar Alteração"
                 ) : (
                   "Cadastrar"
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {setorExcluir && ehAdmin && (
+        <Modal
+          title="Excluir Empresa / Canteiro"
+          onClose={() => !excluindo && setSetorExcluir(null)}
+          maxWidth={500}
+          closeOnBackdrop={false}
+        >
+          <div
+            style={{
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#991b1b",
+              borderRadius: 8,
+              padding: "12px 14px",
+              fontSize: 13.5,
+              lineHeight: 1.5,
+              marginBottom: 14,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, marginBottom: 4 }}>
+              <AlertTriangle size={17} />
+              Atenção: Exclusão Permanente
+            </div>
+            Você está prestes a excluir <strong>{setorExcluir.nome}</strong> e todo o
+            histórico encerrado de implantações e frequências vinculado a esta empresa.
+            <br />
+            Empresas com PPLs atualmente implantados são bloqueadas automaticamente.
+          </div>
+
+          {erroExcluir && <div className="alert alert-error">{erroExcluir}</div>}
+
+          <form
+            onSubmit={handleConfirmarExclusao}
+            style={{ display: "flex", flexDirection: "column", gap: 12 }}
+          >
+            <div className="field">
+              <label>
+                Para confirmar, digite exatamente:{" "}
+                <strong style={{ color: "#991b1b" }}>{setorExcluir.nome}</strong>
+              </label>
+              <input
+                value={confirmacaoNome}
+                onChange={(e) => setConfirmacaoNome(e.target.value)}
+                placeholder="Digite o nome exato da empresa"
+                autoFocus
+                required
+              />
+            </div>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                fontSize: 13.5,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={confirmouCiente}
+                onChange={(e) => setConfirmouCiente(e.target.checked)}
+                style={{ marginTop: 3 }}
+              />
+              <span>
+                Estou ciente de que esta exclusão é permanente e não poderá ser desfeita.
+              </span>
+            </label>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setSetorExcluir(null)}
+                disabled={excluindo}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="btn btn-danger"
+                disabled={
+                  excluindo ||
+                  !confirmouCiente ||
+                  confirmacaoNome.trim() !== setorExcluir.nome
+                }
+              >
+                {excluindo ? (
+                  <>
+                    <Loader2 size={16} className="spin" />
+                    Excluindo...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={15} />
+                    Excluir Permanentemente
+                  </>
                 )}
               </button>
             </div>

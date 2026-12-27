@@ -50,6 +50,7 @@ function getActionLabel(method: string, path: string): string {
   if (path.startsWith("/sincronizacao/sigep")) return "Sincronizando base de PPLs (SIGEP)...";
   if (path.startsWith("/sincronizacao/pular")) return "Registrando salto de sincronia...";
   if (path.startsWith("/ppls")) return "Salvando dados do PPL...";
+  if (method === "DELETE" && path.startsWith("/setores")) return "Excluindo empresa / canteiro...";
   if (path.startsWith("/setores")) return "Salvando empresa / canteiro...";
   if (path.startsWith("/usuarios")) return "Atualizando usuário...";
   if (path.startsWith("/auth/trocar-senha")) return "Atualizando senha...";
@@ -206,6 +207,11 @@ export const api = {
     request<Setor>(`/setores/${id}`, { method: "PUT", body: JSON.stringify({ nome }) }),
   alterarStatusSetor: (id: number, ativo: boolean) =>
     request<Setor>(`/setores/${id}/status`, { method: "PATCH", body: JSON.stringify({ ativo }) }),
+  excluirSetor: (id: number, confirmacaoNome: string) =>
+    request<{ ok: boolean }>(`/setores/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ confirmacaoNome }),
+    }),
 
   listarPPLs: (busca = "", somenteAtivos = false) =>
     request<PPL[]>(

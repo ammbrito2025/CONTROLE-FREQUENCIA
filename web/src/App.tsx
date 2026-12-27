@@ -280,7 +280,9 @@ export default function App() {
           {pagina === "frequencia" && <FrequenciaPage />}
           {pagina === "implantacoes" && <ImplantacoesPage />}
           {pagina === "ppls" && <PPLsPage />}
-          {pagina === "setores" && <SetoresPage />}
+          {pagina === "setores" && (
+            <SetoresPage ehAdmin={usuario.perfil === "Administrador"} />
+          )}
           {pagina === "relatorios" && <RelatoriosPage />}
           {pagina === "usuarios" && usuario.perfil === "Administrador" && (
             <UsuariosPage usuarioLogado={usuario} />
