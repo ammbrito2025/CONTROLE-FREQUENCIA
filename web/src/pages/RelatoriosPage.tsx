@@ -236,7 +236,7 @@ export function RelatoriosPage() {
 
       {aba === "folha" && (
         <div className="card">
-          <style>{`@media print { @page { size: A4 portrait; margin: 8mm 10mm; } }`}</style>
+          <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } }`}</style>
           <div className="no-print" style={{ marginBottom: 16 }}>
             <h3 className="card-title">Folha Diária de Saída e Retorno</h3>
             <div className="form-row">
@@ -279,7 +279,7 @@ export function RelatoriosPage() {
                 <div
                   key={empresa}
                   className={`empresa-bloco ${
-                    lista.length <= 45 ? "empresa-bloco-compacta" : ""
+                    lista.length <= 20 ? "empresa-bloco-compacta" : ""
                   }`}
                   style={{ marginBottom: 16 }}
                 >
