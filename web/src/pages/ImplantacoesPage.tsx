@@ -593,20 +593,32 @@ export function ImplantacoesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listaSelecaoFiltrada.map((item) => (
-                    <tr key={item.ppl_id}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={selecionados.includes(item.ppl_id)}
-                          onChange={() => toggleSelecionado(item.ppl_id)}
-                        />
-                      </td>
-                      <td>{item.prontuario}</td>
-                      <td>{item.nome}</td>
-                      <td>{item.info}</td>
-                    </tr>
-                  ))}
+                  {listaSelecaoFiltrada.map((item) => {
+                    const marcado = selecionados.includes(item.ppl_id);
+                    return (
+                      <tr
+                        key={item.ppl_id}
+                        onClick={() => toggleSelecionado(item.ppl_id)}
+                        style={{
+                          cursor: "pointer",
+                          background: marcado ? "#eff6ff" : undefined,
+                          userSelect: "none",
+                        }}
+                      >
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleSelecionado(item.ppl_id)}
+                          />
+                        </td>
+                        <td>{item.prontuario}</td>
+                        <td>{item.nome}</td>
+                        <td>{item.info}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -848,21 +860,33 @@ export function ImplantacoesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pplsEmpresaOrigemFiltrados.map((a) => (
-                        <tr key={a.ppl_id}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={selecionadosTransf.includes(a.ppl_id)}
-                              onChange={() => toggleSelecionadoTransf(a.ppl_id)}
-                            />
-                          </td>
-                          <td>{a.prontuario}</td>
-                          <td>{a.ppl_nome}</td>
-                          <td>{a.empresa}</td>
-                          <td>{formatDateBR(a.data_inicio)}</td>
-                        </tr>
-                      ))}
+                      {pplsEmpresaOrigemFiltrados.map((a) => {
+                        const marcado = selecionadosTransf.includes(a.ppl_id);
+                        return (
+                          <tr
+                            key={a.ppl_id}
+                            onClick={() => toggleSelecionadoTransf(a.ppl_id)}
+                            style={{
+                              cursor: "pointer",
+                              background: marcado ? "#eff6ff" : undefined,
+                              userSelect: "none",
+                            }}
+                          >
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={marcado}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleSelecionadoTransf(a.ppl_id)}
+                              />
+                            </td>
+                            <td>{a.prontuario}</td>
+                            <td>{a.ppl_nome}</td>
+                            <td>{a.empresa}</td>
+                            <td>{formatDateBR(a.data_inicio)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
