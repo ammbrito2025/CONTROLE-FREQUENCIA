@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Loader2, Search, X } from "lucide-react";
+import { ArrowLeftRight, ListPlus, Loader2, Search, X } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import type { ImplantacaoAtiva, PPLDisponivel, Setor } from "../types";
@@ -7,6 +7,68 @@ import { formatDateBR, todayISO } from "../utils/date";
 
 type Modo = "implantar" | "desimplantar";
 const MAX_PRONTUARIOS = 20;
+
+function extrairProntuariosTexto(texto: string): string[] {
+  const vistos = new Set<string>();
+  const resultado: string[] = [];
+  for (const parte of texto.split(/[\s,;]+/)) {
+    const limpo = parte.trim();
+    if (!limpo) continue;
+    const chave = limpo.toLowerCase();
+    if (!vistos.has(chave)) {
+      vistos.add(chave);
+      resultado.push(limpo);
+    }
+  }
+  return resultado;
+}
+
+function processarLoteProntuarios(
+  texto: string,
+  listaDisponivel: { ppl_id: number; prontuario: string }[],
+  jaSelecionados: number[]
+) {
+  const tokens = extrairProntuariosTexto(texto);
+  const mapa = new Map<string, number>();
+  for (const item of listaDisponivel) {
+    mapa.set(item.prontuario.trim().toLowerCase(), item.ppl_id);
+  }
+
+  const novosSelecionados = [...jaSelecionados];
+  const jaNaListaSet = new Set<number>(jaSelecionados);
+  let adicionadosCount = 0;
+  const jaNaLista: string[] = [];
+  const naoEncontrados: string[] = [];
+  const excedentes: string[] = [];
+
+  for (const token of tokens) {
+    const pplId = mapa.get(token.toLowerCase());
+    if (pplId === undefined) {
+      naoEncontrados.push(token);
+      continue;
+    }
+    if (jaNaListaSet.has(pplId)) {
+      jaNaLista.push(token);
+      continue;
+    }
+    if (novosSelecionados.length >= MAX_PRONTUARIOS) {
+      excedentes.push(token);
+      continue;
+    }
+    novosSelecionados.push(pplId);
+    jaNaListaSet.add(pplId);
+    adicionadosCount++;
+  }
+
+  return {
+    totalInformados: tokens.length,
+    novosSelecionados,
+    adicionadosCount,
+    jaNaLista,
+    naoEncontrados,
+    excedentes,
+  };
+}
 
 function PainelArmazenados({
   titulo,
@@ -133,6 +195,11 @@ export function ImplantacoesPage() {
   const [sucesso, setSucesso] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [processando, setProcessando] = useState(false);
+
+  // Modal de inserção de prontuários em lote
+  const [modalLoteAlvo, setModalLoteAlvo] = useState<null | "principal" | "transferencia">(null);
+  const [textoLote, setTextoLote] = useState("");
+  const [avisoLote, setAvisoLote] = useState("");
 
   async function carregar() {
     setCarregando(true);
@@ -283,6 +350,70 @@ export function ImplantacoesPage() {
     } finally {
       setProcessandoTransf(false);
     }
+  }
+
+  function abrirModalLote(alvo: "principal" | "transferencia") {
+    setTextoLote("");
+    setAvisoLote("");
+    setModalLoteAlvo(alvo);
+  }
+
+  function handleAplicarLote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!modalLoteAlvo) return;
+
+    const baseLista =
+      modalLoteAlvo === "principal"
+        ? listaSelecao
+        : pplsEmpresaOrigem.map((a) => ({ ppl_id: a.ppl_id, prontuario: a.prontuario }));
+    const atuais = modalLoteAlvo === "principal" ? selecionados : selecionadosTransf;
+
+    const res = processarLoteProntuarios(textoLote, baseLista, atuais);
+    if (res.totalInformados === 0) {
+      setAvisoLote("Informe ao menos um prontuário.");
+      return;
+    }
+
+    if (modalLoteAlvo === "principal") {
+      setSelecionados(res.novosSelecionados);
+    } else {
+      setSelecionadosTransf(res.novosSelecionados);
+    }
+
+    const detalhes: string[] = [];
+    if (res.adicionadosCount > 0) {
+      detalhes.push(`${res.adicionadosCount} prontuário(s) adicionado(s)`);
+    }
+    if (res.jaNaLista.length > 0) {
+      detalhes.push(`já selecionados: ${res.jaNaLista.join(", ")}`);
+    }
+    if (res.naoEncontrados.length > 0) {
+      detalhes.push(`não encontrados ou indisponíveis: ${res.naoEncontrados.join(", ")}`);
+    }
+    if (res.excedentes.length > 0) {
+      detalhes.push(
+        `limite de ${MAX_PRONTUARIOS} atingido (não adicionados: ${res.excedentes.join(", ")})`
+      );
+    }
+
+    const mensagem = detalhes.join(". ") + ".";
+    if (res.naoEncontrados.length > 0 || res.excedentes.length > 0) {
+      if (modalLoteAlvo === "principal") {
+        setErro(mensagem);
+        setSucesso("");
+      } else {
+        setErroTransf(mensagem);
+      }
+    } else {
+      if (modalLoteAlvo === "principal") {
+        setErro("");
+        setSucesso(mensagem);
+      } else {
+        setErroTransf("");
+      }
+    }
+
+    setModalLoteAlvo(null);
   }
 
   const ativasFiltradas = filtroEmpresa
@@ -500,6 +631,17 @@ export function ImplantacoesPage() {
                 />
               </div>
             </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => abrirModalLote("principal")}
+              disabled={listaSelecao.length === 0}
+              title="Colar ou digitar vários prontuários de uma vez"
+            >
+              <ListPlus size={16} />
+              Inserir Prontuários em Lote
+            </button>
 
             {modo === "desimplantar" && (
               <div className="field" style={{ maxWidth: 260 }}>
@@ -779,6 +921,16 @@ export function ImplantacoesPage() {
                     />
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => abrirModalLote("transferencia")}
+                  disabled={pplsEmpresaOrigem.length === 0}
+                  title="Colar ou digitar vários prontuários de uma vez"
+                >
+                  <ListPlus size={16} />
+                  Inserir em Lote
+                </button>
                 <div
                   style={{
                     fontSize: 13,
@@ -915,6 +1067,65 @@ export function ImplantacoesPage() {
                 ) : (
                   `Confirmar Transferência (${selecionadosTransf.length})`
                 )}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {modalLoteAlvo && (
+        <Modal
+          title="Inserir Prontuários em Lote"
+          onClose={() => setModalLoteAlvo(null)}
+          maxWidth={520}
+          closeOnBackdrop={false}
+        >
+          <form
+            onSubmit={handleAplicarLote}
+            style={{ display: "flex", flexDirection: "column", gap: 12 }}
+          >
+            {avisoLote && <div className="alert alert-error">{avisoLote}</div>}
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>
+              Cole ou digite os números de prontuário separados por{" "}
+              <strong>vírgula, espaço ou quebra de linha</strong> (limite de{" "}
+              {MAX_PRONTUARIOS} por operação).
+            </p>
+            <div className="field">
+              <label>
+                Prontuários ({extrairProntuariosTexto(textoLote).length} detectado
+                {extrairProntuariosTexto(textoLote).length === 1 ? "" : "s"})
+              </label>
+              <textarea
+                rows={6}
+                value={textoLote}
+                onChange={(e) => {
+                  setTextoLote(e.target.value);
+                  setAvisoLote("");
+                }}
+                placeholder={"Exemplo:\n703220\n565226, 533817 697955"}
+                autoFocus
+                style={{
+                  width: "100%",
+                  fontFamily: "monospace",
+                  fontSize: 13.5,
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  border: "1px solid var(--border)",
+                  resize: "vertical",
+                }}
+              />
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setModalLoteAlvo(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary">
+                <ListPlus size={16} />
+                Adicionar à Seleção
               </button>
             </div>
           </form>
