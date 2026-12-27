@@ -850,7 +850,8 @@ tr:hover td {
   }
   .folha-table th,
   .folha-table td {
-    padding: 3px 6px;
-    font-size: 11px;
+    padding: 2.5px 5px;
+    font-size: 10.5px;
+    line-height: 1.25;
   }
 }
