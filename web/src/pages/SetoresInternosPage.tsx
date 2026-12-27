@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { Briefcase, Loader2, Pencil, Plus, Search, XCircle } from "lucide-react";
+import { Briefcase, ListPlus, Loader2, Pencil, Plus, Search, X, XCircle } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import type { DesignacaoInterna, PPL, SetorInterno } from "../types";
 import { formatDateBR, todayISO } from "../utils/date";
+import {
+  extrairProntuariosTexto,
+  MAX_PRONTUARIOS_LOTE,
+  processarLoteProntuarios,
+} from "../utils/prontuarios";
 
 type Aba = "designacoes" | "setores";
 
@@ -28,13 +33,17 @@ export function SetoresInternosPage() {
   const [modalDesigAberto, setModalDesigAberto] = useState(false);
   const [editDesig, setEditDesig] = useState<DesignacaoInterna | null>(null);
   const [buscaPplModal, setBuscaPplModal] = useState("");
-  const [pplIdSelecionado, setPplIdSelecionado] = useState<number>(0);
+  const [pplIdsSelecionados, setPplIdsSelecionados] = useState<number[]>([]);
+  const [mostrarLoteModal, setMostrarLoteModal] = useState(false);
+  const [textoLoteModal, setTextoLoteModal] = useState("");
+  const [erroModalDesig, setErroModalDesig] = useState("");
   const [setorDesigId, setSetorDesigId] = useState<number>(0);
   const [dataInicio, setDataInicio] = useState<string>(todayISO());
   const [dataFim, setDataFim] = useState<string>("");
   const [situacaoEdit, setSituacaoEdit] = useState<"Ativa" | "Encerrada">("Ativa");
   const [observacaoDesig, setObservacaoDesig] = useState("");
   const [salvandoDesig, setSalvandoDesig] = useState(false);
+  const [progressoLote, setProgressoLote] = useState("");
 
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
@@ -116,9 +125,13 @@ export function SetoresInternosPage() {
 
   function abrirNovaDesignacao() {
     setErro("");
+    setErroModalDesig("");
     setEditDesig(null);
     setBuscaPplModal("");
-    setPplIdSelecionado(0);
+    setPplIdsSelecionados([]);
+    setMostrarLoteModal(false);
+    setTextoLoteModal("");
+    setProgressoLote("");
     setSetorDesigId(0);
     setDataInicio(todayISO());
     setDataFim("");
@@ -129,9 +142,13 @@ export function SetoresInternosPage() {
 
   function abrirEditarDesignacao(d: DesignacaoInterna) {
     setErro("");
+    setErroModalDesig("");
     setEditDesig(d);
     setBuscaPplModal(`${d.prontuario} — ${d.ppl_nome}`);
-    setPplIdSelecionado(d.ppl_id);
+    setPplIdsSelecionados([d.ppl_id]);
+    setMostrarLoteModal(false);
+    setTextoLoteModal("");
+    setProgressoLote("");
     setSetorDesigId(d.setor_interno_id);
     setDataInicio(d.data_inicio);
     setDataFim(d.data_fim ?? "");
@@ -140,18 +157,68 @@ export function SetoresInternosPage() {
     setModalDesigAberto(true);
   }
 
+  function togglePplSelecionado(pplId: number) {
+    setPplIdsSelecionados((prev) => {
+      if (prev.includes(pplId)) {
+        setErroModalDesig("");
+        return prev.filter((id) => id !== pplId);
+      }
+      if (prev.length >= MAX_PRONTUARIOS_LOTE) {
+        setErroModalDesig(
+          `O limite máximo por vinculação em lote é de ${MAX_PRONTUARIOS_LOTE} prontuários.`
+        );
+        return prev;
+      }
+      setErroModalDesig("");
+      return [...prev, pplId];
+    });
+  }
+
+  function handleAplicarLoteInterno() {
+    const baseLista = pplsAtivos.map((p) => ({
+      ppl_id: p.id,
+      prontuario: p.prontuario,
+    }));
+    const res = processarLoteProntuarios(
+      textoLoteModal,
+      baseLista,
+      pplIdsSelecionados,
+      MAX_PRONTUARIOS_LOTE
+    );
+    if (res.totalInformados === 0) {
+      setErroModalDesig("Informe ao menos um prontuário para adicionar em lote.");
+      return;
+    }
+
+    setPplIdsSelecionados(res.novosSelecionados);
+    setMostrarLoteModal(false);
+    setTextoLoteModal("");
+
+    const avisos: string[] = [];
+    if (res.naoEncontrados.length > 0) {
+      avisos.push(`não encontrados/inativos: ${res.naoEncontrados.join(", ")}`);
+    }
+    if (res.excedentes.length > 0) {
+      avisos.push(
+        `limite de ${MAX_PRONTUARIOS_LOTE} atingido (não adicionados: ${res.excedentes.join(", ")})`
+      );
+    }
+    setErroModalDesig(avisos.length > 0 ? `Atenção — ${avisos.join("; ")}.` : "");
+  }
+
   async function handleSalvarDesignacao(e: React.FormEvent) {
     e.preventDefault();
     if (salvandoDesig) return;
-    if (!editDesig && !pplIdSelecionado) {
-      setErro("Selecione um PPL pelo prontuário ou nome.");
+    if (!editDesig && pplIdsSelecionados.length === 0) {
+      setErroModalDesig("Selecione ao menos um PPL pelo prontuário ou nome.");
       return;
     }
     if (!setorDesigId) {
-      setErro("Selecione o setor interno.");
+      setErroModalDesig("Selecione o setor interno.");
       return;
     }
     setErro("");
+    setErroModalDesig("");
     setSucesso("");
     setSalvandoDesig(true);
     try {
@@ -165,21 +232,48 @@ export function SetoresInternosPage() {
         });
         setSucesso("Designação interna atualizada com sucesso.");
       } else {
-        await api.criarDesignacaoInterna({
-          pplId: pplIdSelecionado,
-          setorInternoId: setorDesigId,
-          dataInicio,
-          dataFim: dataFim || null,
-          observacao: observacaoDesig,
-        });
-        setSucesso("PPL vinculado ao setor interno com sucesso.");
+        let sucessos = 0;
+        const falhas: string[] = [];
+        for (let i = 0; i < pplIdsSelecionados.length; i++) {
+          const pplId = pplIdsSelecionados[i];
+          const pplObj = pplsAtivos.find((p) => p.id === pplId);
+          setProgressoLote(`${i + 1}/${pplIdsSelecionados.length}`);
+          try {
+            await api.criarDesignacaoInterna({
+              pplId,
+              setorInternoId: setorDesigId,
+              dataInicio,
+              dataFim: dataFim || null,
+              observacao: observacaoDesig,
+            });
+            sucessos++;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "Erro ao vincular";
+            falhas.push(`${pplObj?.prontuario ?? pplId} (${msg})`);
+          }
+        }
+        if (falhas.length > 0 && sucessos === 0) {
+          setErroModalDesig(`Não foi possível vincular: ${falhas.join("; ")}`);
+          return;
+        }
+        if (falhas.length > 0) {
+          setSucesso(`${sucessos} PPL(s) vinculado(s) ao setor interno.`);
+          setErro(`Falha em ${falhas.length} prontuário(s): ${falhas.join("; ")}`);
+        } else {
+          setSucesso(
+            sucessos === 1
+              ? "PPL vinculado ao setor interno com sucesso."
+              : `${sucessos} PPLs vinculados ao setor interno com sucesso.`
+          );
+        }
       }
       setModalDesigAberto(false);
       await carregarTudo();
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro ao salvar designação interna.");
+      setErroModalDesig(err instanceof Error ? err.message : "Erro ao salvar designação interna.");
     } finally {
       setSalvandoDesig(false);
+      setProgressoLote("");
     }
   }
 
@@ -216,7 +310,9 @@ export function SetoresInternosPage() {
       )
     : pplsAtivos;
 
-  const pplSelecionadoObj = pplsAtivos.find((p) => p.id === pplIdSelecionado) ?? null;
+  const pplsSelecionadosObjs = pplIdsSelecionados
+    .map((id) => pplsAtivos.find((p) => p.id === id))
+    .filter((p): p is PPL => Boolean(p));
 
   return (
     <div>
@@ -528,19 +624,85 @@ export function SetoresInternosPage() {
           title={
             editDesig
               ? "Alterar Designação Interna"
-              : "Vincular PPL a Setor Interno"
+              : "Vincular PPLs a Setor Interno"
           }
           onClose={() => !salvandoDesig && setModalDesigAberto(false)}
-          maxWidth={620}
+          maxWidth={680}
           closeOnBackdrop={false}
         >
           <form
             onSubmit={handleSalvarDesignacao}
             style={{ display: "flex", flexDirection: "column", gap: 12 }}
           >
+            {erroModalDesig && <div className="alert alert-error">{erroModalDesig}</div>}
             {!editDesig ? (
               <div className="field">
-                <label>Localizar PPL por Prontuário ou Nome</label>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    marginBottom: 4,
+                  }}
+                >
+                  <label style={{ margin: 0 }}>
+                    Localizar PPLs por Prontuário ou Nome (até {MAX_PRONTUARIOS_LOTE} por vez)
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setMostrarLoteModal((v) => !v)}
+                  >
+                    <ListPlus size={14} />
+                    {mostrarLoteModal ? "Fechar Lote" : "Inserir Prontuários em Lote"}
+                  </button>
+                </div>
+
+                {mostrarLoteModal && (
+                  <div
+                    style={{
+                      marginBottom: 8,
+                      padding: 10,
+                      borderRadius: 8,
+                      border: "1px solid var(--border)",
+                      background: "#f8fafc",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                      Cole os prontuários separados por vírgula, espaço ou quebra de linha (
+                      {extrairProntuariosTexto(textoLoteModal).length} detectado
+                      {extrairProntuariosTexto(textoLoteModal).length === 1 ? "" : "s"}).
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={textoLoteModal}
+                      onChange={(e) => setTextoLoteModal(e.target.value)}
+                      placeholder="Ex.: 703220, 685451, 697384..."
+                      style={{
+                        width: "100%",
+                        fontFamily: "monospace",
+                        fontSize: 13,
+                        padding: "8px 10px",
+                        borderRadius: 6,
+                        border: "1px solid var(--border)",
+                      }}
+                    />
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={handleAplicarLoteInterno}
+                      >
+                        Adicionar à Seleção
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div style={{ position: "relative" }}>
                   <Search
                     size={15}
@@ -556,54 +718,151 @@ export function SetoresInternosPage() {
                   <input
                     value={buscaPplModal}
                     onChange={(e) => setBuscaPplModal(e.target.value)}
-                    placeholder="Digite o prontuário ou nome..."
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const termo = buscaPplModal.trim().toLowerCase();
+                        if (!termo) return;
+                        const exato = pplsAtivos.find(
+                          (p) => p.prontuario.toLowerCase() === termo
+                        );
+                        const alvo =
+                          exato ??
+                          (pplsModalFiltrados.length === 1 ? pplsModalFiltrados[0] : null);
+                        if (alvo) {
+                          if (!pplIdsSelecionados.includes(alvo.id)) {
+                            togglePplSelecionado(alvo.id);
+                          }
+                          setBuscaPplModal("");
+                        }
+                      }
+                    }}
+                    placeholder="Digite o prontuário (Enter para adicionar) ou nome..."
                     style={{ paddingLeft: 32 }}
                     autoFocus
                   />
                 </div>
-                {pplSelecionadoObj && (
+
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: "8px 10px",
+                    borderRadius: 8,
+                    border: "1px solid var(--border)",
+                    background: "#f8fafc",
+                  }}
+                >
                   <div
                     style={{
-                      marginTop: 6,
-                      padding: "6px 10px",
-                      borderRadius: 6,
-                      background: "#e0f2fe",
-                      color: "#0c4a6e",
-                      fontSize: 13,
-                      fontWeight: 600,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginBottom: pplsSelecionadosObjs.length > 0 ? 6 : 0,
                     }}
                   >
-                    Selecionado: {pplSelecionadoObj.prontuario} — {pplSelecionadoObj.nome}
-                    {pplSelecionadoObj.alojamento
-                      ? ` (Aloj. ${pplSelecionadoObj.alojamento})`
-                      : ""}
+                    <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--navy-900)" }}>
+                      PPLs selecionados ({pplsSelecionadosObjs.length}/{MAX_PRONTUARIOS_LOTE})
+                    </span>
+                    {pplsSelecionadosObjs.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: "2px 8px", fontSize: 12 }}
+                        onClick={() => {
+                          setPplIdsSelecionados([]);
+                          setErroModalDesig("");
+                        }}
+                      >
+                        Limpar
+                      </button>
+                    )}
                   </div>
-                )}
+                  {pplsSelecionadosObjs.length === 0 ? (
+                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                      Nenhum PPL selecionado. Marque na lista abaixo ou use "Inserir Prontuários em Lote".
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 6,
+                        maxHeight: 96,
+                        overflowY: "auto",
+                      }}
+                    >
+                      {pplsSelecionadosObjs.map((p) => (
+                        <span
+                          key={p.id}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "3px 8px",
+                            borderRadius: 999,
+                            background: "#e0f2fe",
+                            color: "#0c4a6e",
+                            fontSize: 12,
+                            fontWeight: 500,
+                          }}
+                        >
+                          <strong>{p.prontuario}</strong> — {p.nome}
+                          <button
+                            type="button"
+                            onClick={() => togglePplSelecionado(p.id)}
+                            title="Remover"
+                            style={{
+                              background: "none",
+                              border: "none",
+                              padding: 0,
+                              cursor: "pointer",
+                              color: "#0369a1",
+                              display: "inline-flex",
+                              alignItems: "center",
+                            }}
+                          >
+                            <X size={13} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div
                   className="table-wrap"
-                  style={{ maxHeight: 190, overflowY: "auto", marginTop: 8 }}
+                  style={{ maxHeight: 185, overflowY: "auto", marginTop: 8 }}
                 >
                   <table>
                     <thead>
                       <tr>
+                        <th style={{ width: 38 }}>Sel.</th>
                         <th style={{ width: 95 }}>Prontuário</th>
                         <th>Nome</th>
                         <th style={{ width: 60 }}>Aloj.</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pplsModalFiltrados.slice(0, 60).map((p) => {
-                        const sel = p.id === pplIdSelecionado;
+                      {pplsModalFiltrados.slice(0, 80).map((p) => {
+                        const sel = pplIdsSelecionados.includes(p.id);
                         return (
                           <tr
                             key={p.id}
-                            onClick={() => setPplIdSelecionado(p.id)}
+                            onClick={() => togglePplSelecionado(p.id)}
                             style={{
                               cursor: "pointer",
                               background: sel ? "#eff6ff" : undefined,
                               fontWeight: sel ? 600 : undefined,
                             }}
                           >
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={sel}
+                                onChange={() => togglePplSelecionado(p.id)}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            </td>
                             <td>{p.prontuario}</td>
                             <td>{p.nome}</td>
                             <td style={{ textAlign: "center" }}>
@@ -715,12 +974,12 @@ export function SetoresInternosPage() {
                 {salvandoDesig ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    Salvando...
+                    {progressoLote ? `Vinculando ${progressoLote}...` : "Salvando..."}
                   </>
                 ) : editDesig ? (
                   "Salvar Alterações"
                 ) : (
-                  "Confirmar Vinculação"
+                  `Confirmar Vinculação (${pplIdsSelecionados.length})`
                 )}
               </button>
             </div>
