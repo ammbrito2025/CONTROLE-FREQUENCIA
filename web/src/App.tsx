@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
+  Briefcase,
   Building2,
   ClipboardCheck,
   FileBarChart2,
@@ -21,6 +22,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { PPLsPage } from "./pages/PPLsPage";
 import { RecursosSistemaPage } from "./pages/RecursosSistemaPage";
 import { RelatoriosPage } from "./pages/RelatoriosPage";
+import { SetoresInternosPage } from "./pages/SetoresInternosPage";
 import { SetoresPage } from "./pages/SetoresPage";
 import { UsuariosPage } from "./pages/UsuariosPage";
 import type { StatusSincronizacao, UsuarioSessao } from "./types";
@@ -31,6 +33,7 @@ type PageKey =
   | "implantacoes"
   | "ppls"
   | "setores"
+  | "setoresInternos"
   | "relatorios"
   | "usuarios"
   | "recursos";
@@ -40,6 +43,7 @@ const PAGE_TITLES: Record<PageKey, string> = {
   implantacoes: "Implantação / Transferência de PPLs",
   ppls: "Cadastro de PPLs",
   setores: "Empresas / Canteiros",
+  setoresInternos: "Cadastro de Setores Internos",
   relatorios: "Relatórios",
   usuarios: "Gerenciar Usuários",
   recursos: "Gerenciamento dos Recursos do Sistema",
@@ -201,6 +205,14 @@ export default function App() {
           </button>
 
           <button
+            className={`nav-item ${pagina === "setoresInternos" ? "active" : ""}`}
+            onClick={() => setPagina("setoresInternos")}
+          >
+            <Briefcase size={18} />
+            Setores Internos
+          </button>
+
+          <button
             className={`nav-item ${pagina === "relatorios" ? "active" : ""}`}
             onClick={() => setPagina("relatorios")}
           >
@@ -283,6 +295,7 @@ export default function App() {
           {pagina === "setores" && (
             <SetoresPage ehAdmin={usuario.perfil === "Administrador"} />
           )}
+          {pagina === "setoresInternos" && <SetoresInternosPage />}
           {pagina === "relatorios" && <RelatoriosPage />}
           {pagina === "usuarios" && usuario.perfil === "Administrador" && (
             <UsuariosPage usuarioLogado={usuario} />

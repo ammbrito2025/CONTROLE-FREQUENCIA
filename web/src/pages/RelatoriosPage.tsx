@@ -167,23 +167,32 @@ export function RelatoriosPage() {
     }
   }
 
-  // Agrupamento Folha Diária por empresa (priorizando "Saída + horário" no início)
-  const folhaPorEmpresa = folhaRows.reduce<Record<string, FolhaDiariaRow[]>>((acc, r) => {
-    if (!acc[r.empresa]) acc[r.empresa] = [];
-    acc[r.empresa].push(r);
-    return acc;
-  }, {});
+  // Agrupamento Folha Diária: 1) Setores Externos, 2) Setores Internos (sempre ao final)
+  const agruparEOrdenar = (rows: FolhaDiariaRow[]) => {
+    const mapa = rows.reduce<Record<string, FolhaDiariaRow[]>>((acc, r) => {
+      if (!acc[r.empresa]) acc[r.empresa] = [];
+      acc[r.empresa].push(r);
+      return acc;
+    }, {});
+    for (const lista of Object.values(mapa)) {
+      lista.sort((a, b) => {
+        const mA = extrairMinutosSaida(a.informacao);
+        const mB = extrairMinutosSaida(b.informacao);
+        if (mA !== null && mB === null) return -1;
+        if (mA === null && mB !== null) return 1;
+        if (mA !== null && mB !== null && mA !== mB) return mA - mB;
+        return a.nome.localeCompare(b.nome, "pt-BR");
+      });
+    }
+    return mapa;
+  };
 
-  for (const lista of Object.values(folhaPorEmpresa)) {
-    lista.sort((a, b) => {
-      const mA = extrairMinutosSaida(a.informacao);
-      const mB = extrairMinutosSaida(b.informacao);
-      if (mA !== null && mB === null) return -1;
-      if (mA === null && mB !== null) return 1;
-      if (mA !== null && mB !== null && mA !== mB) return mA - mB;
-      return a.nome.localeCompare(b.nome, "pt-BR");
-    });
-  }
+  const folhaPorEmpresaExterna = agruparEOrdenar(
+    folhaRows.filter((r) => r.tipo !== "interno")
+  );
+  const folhaPorSetorInterno = agruparEOrdenar(
+    folhaRows.filter((r) => r.tipo === "interno")
+  );
 
   // Dados Mensal filtrados
   const mensalFiltrado = empresaMensal
@@ -208,6 +217,113 @@ export function RelatoriosPage() {
   const pplSelecionado = ppls.find((p) => p.id === pplId);
   const observacoesLista = indRows.filter((r) => r.observacao && r.observacao.trim() !== "");
   const hojeBR = formatDateBR(todayISO());
+
+  function renderBlocoFolha(
+    rotulo: string,
+    nomeGrupo: string,
+    lista: FolhaDiariaRow[]
+  ) {
+    return (
+      <div
+        key={`${rotulo}-${nomeGrupo}`}
+        className={`empresa-bloco ${
+          lista.length <= 20 ? "empresa-bloco-compacta" : ""
+        }`}
+        style={{ marginBottom: 16 }}
+      >
+        <div
+          className="empresa-titulo"
+          style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}
+        >
+          {rotulo}: {nomeGrupo}
+        </div>
+        <div className="table-wrap">
+          <table className="folha-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ width: 42, textAlign: "center" }}>Nº</th>
+                <th style={{ width: 95 }}>Prontuário</th>
+                <th style={{ width: "25%" }}>Nome</th>
+                <th style={{ width: 55 }}>Aloj.</th>
+                <th style={{ width: 70 }}>Saída</th>
+                <th style={{ width: 70 }}>Retorno</th>
+                <th style={{ width: "20%" }}>Informação</th>
+                <th>Observações</th>
+                <th className="no-print" style={{ width: 58, textAlign: "center" }}>
+                  Editar
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map((r, idx) => {
+                const temObs = Boolean(
+                  r.observacoes && r.observacoes.trim() !== ""
+                );
+                const temInfo = Boolean(
+                  r.informacao && r.informacao.trim() !== ""
+                );
+                const rowClass = temObs
+                  ? "folha-row-obs"
+                  : temInfo
+                  ? "folha-row-info"
+                  : undefined;
+                return (
+                  <tr
+                    key={`${rotulo}-${r.ppl_id}`}
+                    className={rowClass}
+                    style={
+                      temObs
+                        ? {
+                            background: "#fef3c7",
+                            color: "#92400e",
+                            fontWeight: 700,
+                          }
+                        : temInfo
+                        ? { fontWeight: 700 }
+                        : undefined
+                    }
+                  >
+                    <td style={{ textAlign: "center" }}>{idx + 1}</td>
+                    <td>{r.prontuario}</td>
+                    <td>{r.nome}</td>
+                    <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
+                    <td style={{ textAlign: "center" }}>{r.saida || ""}</td>
+                    <td style={{ textAlign: "center" }}>{r.retorno || ""}</td>
+                    <td>{r.informacao || ""}</td>
+                    <td>{r.observacoes || ""}</td>
+                    <td className="no-print" style={{ textAlign: "center" }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => abrirEditarFolha(r)}
+                        title="Editar Informação / Observação"
+                        style={{ padding: "4px 8px" }}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div
+          className="empresa-assinaturas"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 24,
+            marginTop: 14,
+            fontSize: 12,
+          }}
+        >
+          <div>Liberado por: _____________________________________</div>
+          <div>Recebido por: _____________________________________</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -275,106 +391,30 @@ export function RelatoriosPage() {
                 DATA: {formatDateBR(dataFolha)}
               </div>
 
-              {Object.entries(folhaPorEmpresa).map(([empresa, lista]) => (
-                <div
-                  key={empresa}
-                  className={`empresa-bloco ${
-                    lista.length <= 20 ? "empresa-bloco-compacta" : ""
-                  }`}
-                  style={{ marginBottom: 16 }}
-                >
+              {Object.entries(folhaPorEmpresaExterna).map(([empresa, lista]) =>
+                renderBlocoFolha("EMPRESA / CANTEIRO", empresa, lista)
+              )}
+
+              {Object.keys(folhaPorSetorInterno).length > 0 && (
+                <>
                   <div
                     className="empresa-titulo"
-                    style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}
-                  >
-                    EMPRESA / CANTEIRO: {empresa}
-                  </div>
-                  <div className="table-wrap">
-                    <table className="folha-table" style={{ width: "100%", borderCollapse: "collapse" }}>
-                      <thead>
-                        <tr>
-                          <th style={{ width: 42, textAlign: "center" }}>Nº</th>
-                          <th style={{ width: 95 }}>Prontuário</th>
-                          <th style={{ width: "25%" }}>Nome</th>
-                          <th style={{ width: 55 }}>Aloj.</th>
-                          <th style={{ width: 70 }}>Saída</th>
-                          <th style={{ width: 70 }}>Retorno</th>
-                          <th style={{ width: "20%" }}>Informação</th>
-                          <th>Observações</th>
-                          <th className="no-print" style={{ width: 58, textAlign: "center" }}>
-                            Editar
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {lista.map((r, idx) => {
-                          const temObs = Boolean(
-                            r.observacoes && r.observacoes.trim() !== ""
-                          );
-                          const temInfo = Boolean(
-                            r.informacao && r.informacao.trim() !== ""
-                          );
-                          const rowClass = temObs
-                            ? "folha-row-obs"
-                            : temInfo
-                            ? "folha-row-info"
-                            : undefined;
-                          return (
-                            <tr
-                              key={r.ppl_id}
-                              className={rowClass}
-                              style={
-                                temObs
-                                  ? {
-                                      background: "#fef3c7",
-                                      color: "#92400e",
-                                      fontWeight: 700,
-                                    }
-                                  : temInfo
-                                  ? { fontWeight: 700 }
-                                  : undefined
-                              }
-                            >
-                              <td style={{ textAlign: "center" }}>{idx + 1}</td>
-                              <td>{r.prontuario}</td>
-                              <td>{r.nome}</td>
-                              <td style={{ textAlign: "center" }}>{r.alojamento || ""}</td>
-                              <td style={{ textAlign: "center" }}>{r.saida || ""}</td>
-                              <td style={{ textAlign: "center" }}>{r.retorno || ""}</td>
-                              <td>{r.informacao || ""}</td>
-                              <td>{r.observacoes || ""}</td>
-                              <td className="no-print" style={{ textAlign: "center" }}>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => abrirEditarFolha(r)}
-                                  title="Editar Informação / Observação"
-                                  style={{ padding: "4px 8px" }}
-                                >
-                                  <Pencil size={13} />
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div
-                    className="empresa-assinaturas"
                     style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: 24,
-                      marginTop: 14,
-                      fontSize: 12,
+                      fontWeight: 700,
+                      fontSize: 13.5,
+                      marginTop: 18,
+                      marginBottom: 12,
+                      paddingBottom: 4,
+                      borderBottom: "1px solid #334155",
                     }}
                   >
-                    <div>Liberado por: _____________________________________</div>
-                    <div>Recebido por: _____________________________________</div>
+                    SETORES INTERNOS
                   </div>
-                </div>
-              ))}
+                  {Object.entries(folhaPorSetorInterno).map(([setor, lista]) =>
+                    renderBlocoFolha("SETOR INTERNO", setor, lista)
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>

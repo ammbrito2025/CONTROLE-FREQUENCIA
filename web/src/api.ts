@@ -1,6 +1,7 @@
 import type {
   AnaliseLayoutSigep,
   AuditoriaItem,
+  DesignacaoInterna,
   FolhaDiariaRow,
   FrequenciaPPLRow,
   ImplantacaoAtiva,
@@ -12,6 +13,7 @@ import type {
   RelatorioMensalRow,
   ResultadoSincronizacao,
   Setor,
+  SetorInterno,
   StatusFrequencia,
   StatusSincronizacao,
   UsuarioItem,
@@ -51,6 +53,8 @@ function getActionLabel(method: string, path: string): string {
   if (path.startsWith("/sincronizacao/pular")) return "Registrando salto de sincronia...";
   if (path.startsWith("/ppls")) return "Salvando dados do PPL...";
   if (method === "DELETE" && path.startsWith("/setores")) return "Excluindo empresa / canteiro...";
+  if (path.startsWith("/setores-internos")) return "Salvando setor interno...";
+  if (path.startsWith("/designacoes-internas")) return "Salvando designação interna...";
   if (path.startsWith("/setores")) return "Salvando empresa / canteiro...";
   if (path.startsWith("/usuarios")) return "Atualizando usuário...";
   if (path.startsWith("/auth/trocar-senha")) return "Atualizando senha...";
@@ -211,6 +215,67 @@ export const api = {
     request<{ ok: boolean }>(`/setores/${id}`, {
       method: "DELETE",
       body: JSON.stringify({ confirmacaoNome }),
+    }),
+
+  listarSetoresInternos: (somenteAtivos = false) =>
+    request<SetorInterno[]>(`/setores-internos?somenteAtivos=${somenteAtivos}`),
+  adicionarSetorInterno: (nome: string) =>
+    request<SetorInterno>("/setores-internos", {
+      method: "POST",
+      body: JSON.stringify({ nome }),
+    }),
+  editarSetorInterno: (id: number, nome: string) =>
+    request<SetorInterno>(`/setores-internos/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ nome }),
+    }),
+  alterarStatusSetorInterno: (id: number, ativo: boolean) =>
+    request<SetorInterno>(`/setores-internos/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ ativo }),
+    }),
+
+  listarDesignacoesInternas: (params?: {
+    setorInternoId?: number;
+    situacao?: string;
+    data?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.setorInternoId) qs.set("setorInternoId", String(params.setorInternoId));
+    if (params?.situacao) qs.set("situacao", params.situacao);
+    if (params?.data) qs.set("data", params.data);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<DesignacaoInterna[]>(`/designacoes-internas${suffix}`);
+  },
+  criarDesignacaoInterna: (body: {
+    pplId: number;
+    setorInternoId: number;
+    dataInicio: string;
+    dataFim: string | null;
+    observacao: string;
+  }) =>
+    request<DesignacaoInterna>("/designacoes-internas", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  atualizarDesignacaoInterna: (
+    id: number,
+    body: {
+      setorInternoId: number;
+      dataInicio: string;
+      dataFim: string | null;
+      situacao: "Ativa" | "Encerrada";
+      observacao: string;
+    }
+  ) =>
+    request<DesignacaoInterna>(`/designacoes-internas/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  encerrarDesignacaoInterna: (id: number, dataFim?: string) =>
+    request<DesignacaoInterna>(`/designacoes-internas/${id}/encerrar`, {
+      method: "PATCH",
+      body: JSON.stringify({ dataFim }),
     }),
 
   listarPPLs: (busca = "", somenteAtivos = false) =>

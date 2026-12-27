@@ -14,6 +14,30 @@ export interface Setor {
   ativo: boolean;
 }
 
+export interface SetorInterno {
+  id: number;
+  nome: string;
+  ativo: boolean;
+  criado_em?: string;
+}
+
+export interface DesignacaoInterna {
+  id: number;
+  ppl_id: number;
+  prontuario: string;
+  ppl_nome: string;
+  alojamento: string;
+  ppl_ativo: boolean;
+  setor_interno_id: number;
+  setor_interno_nome: string;
+  setor_interno_ativo: boolean;
+  data_inicio: string;
+  data_fim: string | null;
+  situacao: "Ativa" | "Encerrada";
+  observacao: string;
+  empresa_externa: string | null;
+}
+
 export interface PPL {
   id: number;
   prontuario: string;
@@ -69,6 +93,7 @@ export interface FrequenciaPPLRow {
 }
 
 export interface FolhaDiariaRow {
+  tipo?: "externo" | "interno";
   empresa: string;
   ppl_id: number;
   prontuario: string;
